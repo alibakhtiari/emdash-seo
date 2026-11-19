@@ -2,13 +2,10 @@
  * Pre-Computed Edge Delivery Compiler for EmDash CMS & Astro on Cloudflare Workers.
  * Computes complete <head> metadata and connected JSON-LD @graph at write-time (save/publish),
  * enabling sub-0.1ms TTFB and near-zero CPU time on Cloudflare Workers Free Tier (< 10 ms CPU).
- *
- * Zero external runtime dependencies. Strict TypeScript.
  */
 
 import type { SeoPluginOptions, EntrySeoMetadata, FaqItem } from '../types.js';
-import { DEFAULT_OPTIONS } from '../config.js';
-import { resolveSeoVariables } from '../config.js';
+import { DEFAULT_OPTIONS, resolveSeoVariables } from '../config.js';
 import {
   cleanOgTitle,
   normalizeOgLocale,
@@ -25,9 +22,6 @@ import { generateAutoBreadcrumbs, type BreadcrumbItem } from './breadcrumbs.js';
 import { extractTableOfContents, type TocItem } from './toc-extractor.js';
 import { extractFaqsFromContent } from '../importers/rankmath-importer.js';
 
-/**
- * Escapes characters for safe inclusion in HTML attributes and content.
- */
 export function escapeHtml(value: unknown): string {
   if (value === null || value === undefined) return '';
   return String(value)
@@ -38,11 +32,6 @@ export function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Fast DJB2 32-bit hash returning an 8-character hex string.
- * Used for cache invalidation detection on content mutation.
- * Sub-microsecond execution time (< 0.005ms), zero dependencies.
- */
 export function computeContentHash(content: string | any): string {
   if (content === null || content === undefined) return '00000000';
   const str = typeof content === 'string' ? content : JSON.stringify(content);
@@ -53,10 +42,6 @@ export function computeContentHash(content: string | any): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/**
- * Verifies whether an entry's precomputed SEO cache is present and valid.
- * If currentContent is provided, validates that the content hash matches.
- */
 export function isCacheValid(entry: any, currentContent?: string): boolean {
   const seo = entry?.data?.seo || entry?.seo;
   if (!seo || !seo._cachedHead || !seo._cachedSchemaGraph || !seo._cachedHash) {
@@ -68,9 +53,6 @@ export function isCacheValid(entry: any, currentContent?: string): boolean {
   return true;
 }
 
-/**
- * Normalizes an entry and extracts SEO configuration with consistent defaults.
- */
 function extractNormalizedMetadata(entry: any, options: SeoPluginOptions) {
   const data = entry?.data || entry || {};
   const rawSeo = data.seo || entry?.seo || {};
@@ -89,6 +71,9 @@ function extractNormalizedMetadata(entry: any, options: SeoPluginOptions) {
     noImageIndex: rawSeo.noImageIndex,
     noTranslate: rawSeo.noTranslate,
     maxImagePreview: rawSeo.maxImagePreview || 'large',
+    maxVideoPreview: rawSeo.maxVideoPreview,
+    indexIfEmbedded: rawSeo.indexIfEmbedded,
+    unavailableAfter: rawSeo.unavailableAfter,
     metaTitle: rawSeo.metaTitle,
     metaDescription: rawSeo.metaDescription,
     canonicalUrl: rawSeo.canonicalUrl,
@@ -102,6 +87,22 @@ function extractNormalizedMetadata(entry: any, options: SeoPluginOptions) {
     twitterImage: rawSeo.twitterImage,
     schemaType: rawSeo.schemaType || data.schema_type,
     schemaOverrides: rawSeo.schemaOverrides,
+    aggregateRating: rawSeo.aggregateRating,
+    sku: rawSeo.sku || data.product_sku,
+    gtin: rawSeo.gtin || data.product_gtin,
+    mpn: rawSeo.mpn || data.product_mpn,
+    brand: rawSeo.brand || data.product_brand,
+    price: rawSeo.price ?? data.product_price,
+    priceCurrency: rawSeo.priceCurrency || data.product_price_currency,
+    priceValidUntil: rawSeo.priceValidUntil || data.product_price_valid_until,
+    itemCondition: rawSeo.itemCondition || data.product_condition,
+    availability: rawSeo.availability || data.product_availability,
+    shippingDetails: rawSeo.shippingDetails,
+    hasMerchantReturnPolicy: rawSeo.hasMerchantReturnPolicy,
+    detectedEntities: rawSeo.detectedEntities,
+    wordCount: rawSeo.wordCount,
+    readingTimeMinutes: rawSeo.readingTimeMinutes,
+    citations: rawSeo.citations,
     faqs: rawSeo.faqs,
     primaryCategory: rawSeo.primaryCategory,
     cornerstone: rawSeo.cornerstone ?? (data.cornerstone !== undefined ? Boolean(data.cornerstone) : undefined),
@@ -141,7 +142,6 @@ function extractNormalizedMetadata(entry: any, options: SeoPluginOptions) {
   const tplKey = templateKeyFor(entry?.collection || data.collection, pathname, false);
   const pageNum = getPagedNumber(pathname);
 
-  // Paginated canonical: /page/N self-references; /page/1 collapses to base.
   if (!seo.canonicalUrl) {
     if (pageNum > 1) {
       canonicalUrl = `${cleanSiteUrl}${buildPagedPath(pathname, pageNum)}`;
@@ -168,11 +168,7 @@ function extractNormalizedMetadata(entry: any, options: SeoPluginOptions) {
   if (!seo.metaTitle && titleTpl && (data.title || entry?.title)) {
     fullTitle = resolveSeoVariables(titleTpl, varCtx, options);
   } else if (rawTitle.includes('%')) {
-    fullTitle = resolveSeoVariables(
-      rawTitle,
-      varCtx,
-      options
-    );
+    fullTitle = resolveSeoVariables(rawTitle, varCtx, options);
   } else if (!rawTitle.includes(siteName)) {
     const sep = options.defaultSeparator || ' | ';
     fullTitle = `${rawTitle}${sep}${siteName}`;
@@ -197,6 +193,11 @@ function extractNormalizedMetadata(entry: any, options: SeoPluginOptions) {
     }
   }
   if (!finalImage) finalImage = options.defaultOgImage;
+  if (!finalImage && options.enableDynamicOgFallback) {
+    const cleanSocialTitleForOg = seo.ogTitle || cleanOgTitle(fullTitle, siteName, options.defaultSeparator);
+    const catParam = encodeURIComponent(String(seo.primaryCategory || data.category || 'Insights'));
+    finalImage = `${cleanSiteUrl}/_emdash/api/seo/v1/og-card.svg?title=${encodeURIComponent(cleanSocialTitleForOg)}&category=${catParam}`;
+  }
   const publishedTime = entry?.publishedTime || data.publishedTime || entry?.createdAt || data.createdAt;
   const modifiedTime = entry?.modifiedTime || data.modifiedTime || entry?.updatedAt || data.updatedAt;
   const author = entry?.author || data.author;
@@ -254,30 +255,15 @@ function extractNormalizedMetadata(entry: any, options: SeoPluginOptions) {
   };
 }
 
-/**
- * Compiles pre-rendered <head> HTML string containing:
- * - <title>
- * - <meta name="description">
- * - <link rel="canonical">
- * - <meta name="robots">
- * - Multilingual hreflang alternates (if present)
- * - NLWeb link (if configured)
- * - OpenGraph meta tags
- * - Twitter Card meta tags
- */
 export function compilePrecomputedHead(entry: any, options: SeoPluginOptions): string {
   const meta = extractNormalizedMetadata(entry, options);
   const tags: string[] = [];
 
-  // 1. Title
   tags.push(`<title>${escapeHtml(meta.fullTitle)}</title>`);
-
-  // 2. Meta description
   if (meta.description) {
     tags.push(`<meta name="description" content="${escapeHtml(meta.description)}" />`);
   }
 
-  // 2b. Site verification
   if (options.verification?.google) {
     tags.push(`<meta name="google-site-verification" content="${escapeHtml(options.verification.google)}" />`);
   }
@@ -291,12 +277,10 @@ export function compilePrecomputedHead(entry: any, options: SeoPluginOptions): s
     tags.push(`<meta name="p:domain_verify" content="${escapeHtml(options.verification.pinterest)}" />`);
   }
 
-  // 3. Canonical URL (omitted if noIndex is true)
   if (!meta.seo.noIndex && meta.canonicalUrl) {
     tags.push(`<link rel="canonical" href="${escapeHtml(meta.canonicalUrl)}" />`);
   }
 
-  // 3b. Paginated prev/next (page 1 is self-canonical, no prev/next)
   if (meta.pageNum > 1 && meta.canonicalUrl) {
     const base = stripPageParam(meta.pathname);
     const prev = meta.pageNum === 2
@@ -306,7 +290,6 @@ export function compilePrecomputedHead(entry: any, options: SeoPluginOptions): s
     tags.push(`<link rel="next" href="${escapeHtml(`${meta.cleanSiteUrl}${buildPagedPath(base, meta.pageNum + 1)}`)}" />`);
   }
 
-  // 4. Robots directive
   const robotsDirective = generateRobotsDirective({
     noIndex: meta.seo.noIndex,
     noFollow: meta.seo.noFollow,
@@ -316,6 +299,9 @@ export function compilePrecomputedHead(entry: any, options: SeoPluginOptions): s
     noImageIndex: meta.seo.noImageIndex,
     noTranslate: meta.seo.noTranslate,
     maxImagePreview: meta.seo.maxImagePreview || 'large',
+    maxVideoPreview: meta.seo.maxVideoPreview,
+    indexIfEmbedded: meta.seo.indexIfEmbedded,
+    unavailableAfter: meta.seo.unavailableAfter,
     path: meta.pathname,
     archiveNoindex: options.archiveNoindex,
   });
@@ -323,7 +309,6 @@ export function compilePrecomputedHead(entry: any, options: SeoPluginOptions): s
     tags.push(`<meta name="robots" content="${escapeHtml(robotsDirective)}" />`);
   }
 
-  // 5. Multilingual hreflang alternates (+ og:locale:alternate auto-fill)
   const alternateLinks = entry?.alternateLinks || meta.data?.alternateLinks;
   if (Array.isArray(alternateLinks)) {
     for (const alt of alternateLinks) {
@@ -338,17 +323,14 @@ export function compilePrecomputedHead(entry: any, options: SeoPluginOptions): s
     }
   }
 
-  // 6. NLWeb endpoint
   if (options.nlwebEndpoint) {
     tags.push(`<link rel="nlweb" href="${escapeHtml(options.nlwebEndpoint)}" />`);
   }
 
-  // 6b. llms.txt discovery link (HTTP Link headers are host-owned; HTML link is the plugin surface)
   if (options.enableLlmsTxt !== false) {
     tags.push(`<link rel="alternate" type="text/plain" title="LLM context" href="${escapeHtml(`${meta.cleanSiteUrl}/llms.txt`)}" />`);
   }
 
-  // 7. OpenGraph
   tags.push(`<meta property="og:title" content="${escapeHtml(meta.cleanSocialTitle)}" />`);
   if (meta.ogDescription) {
     tags.push(`<meta property="og:description" content="${escapeHtml(meta.ogDescription)}" />`);
@@ -371,7 +353,15 @@ export function compilePrecomputedHead(entry: any, options: SeoPluginOptions): s
     if (meta.finalImage.startsWith('https://')) {
       tags.push(`<meta property="og:image:secure_url" content="${escapeHtml(meta.finalImage)}" />`);
     }
-    const imgType = meta.finalImage.endsWith('.png') ? 'image/png' : meta.finalImage.endsWith('.webp') ? 'image/webp' : meta.finalImage.endsWith('.gif') ? 'image/gif' : 'image/jpeg';
+    const imgType = meta.finalImage.includes('.svg')
+      ? 'image/svg+xml'
+      : meta.finalImage.endsWith('.png')
+        ? 'image/png'
+        : meta.finalImage.endsWith('.webp')
+          ? 'image/webp'
+          : meta.finalImage.endsWith('.gif')
+            ? 'image/gif'
+            : 'image/jpeg';
     tags.push(`<meta property="og:image:type" content="${imgType}" />`);
   }
 
@@ -394,7 +384,6 @@ export function compilePrecomputedHead(entry: any, options: SeoPluginOptions): s
     }
   }
 
-  // 8. Twitter Card
   tags.push(`<meta name="twitter:card" content="${escapeHtml(meta.twitterCard)}" />`);
   tags.push(`<meta name="twitter:title" content="${escapeHtml(meta.twitterTitle)}" />`);
   if (meta.twitterDescription) {
@@ -414,11 +403,6 @@ export function compilePrecomputedHead(entry: any, options: SeoPluginOptions): s
   return tags.join('\n');
 }
 
-/**
- * Compiles pre-rendered JSON-LD schema graph <script> tag containing:
- * - Connected @graph with WebSite, Organization/LocalBusiness, WebPage, BreadcrumbList,
- *   ItemList (TOC), FAQPage, and contextual entity (Service or Article).
- */
 export function compilePrecomputedSchemaGraph(entry: any, options: SeoPluginOptions): string {
   const meta = extractNormalizedMetadata(entry, options);
 
@@ -428,7 +412,6 @@ export function compilePrecomputedSchemaGraph(entry: any, options: SeoPluginOpti
     if (tocResult.toc.length > 0) {
       toc = tocResult.toc;
     } else if (/#{2,3}\s+/.test(meta.rawContent)) {
-      // Support markdown heading syntax (## and ###)
       const mdRegex = /^(#{2,3})\s+(.+)$/gm;
       let match: RegExpExecArray | null;
       while ((match = mdRegex.exec(meta.rawContent)) !== null) {
@@ -478,6 +461,10 @@ export function compilePrecomputedSchemaGraph(entry: any, options: SeoPluginOpti
     blogName: options.blogName,
     navigationItems: options.navigationItems,
     keywords: meta.taxonomy.keywords?.length ? meta.taxonomy.keywords : (meta.seo.focusKeywords || []),
+    detectedEntities: meta.seo.detectedEntities,
+    wordCount: meta.seo.wordCount,
+    readingTimeMinutes: meta.seo.readingTimeMinutes,
+    citations: meta.seo.citations,
     articleSection: meta.taxonomy.articleSection || meta.category,
     customGraphNodes: entry?.customGraphNodes || meta.data?.customGraphNodes || [],
   });

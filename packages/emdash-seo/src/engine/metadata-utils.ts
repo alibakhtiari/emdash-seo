@@ -118,6 +118,9 @@ export interface RobotsOptions {
   noImageIndex?: boolean;
   noTranslate?: boolean;
   maxImagePreview?: 'none' | 'standard' | 'large';
+  maxVideoPreview?: number | string;
+  indexIfEmbedded?: boolean;
+  unavailableAfter?: string;
   path?: string;
   archiveNoindex?: {
     author?: boolean;
@@ -134,7 +137,7 @@ export interface RobotsOptions {
  * - Suppressed (returns null) on 404 pages (best practice)
  * - Automatically applies noindex on search pages
  * - Honors per-archive noindex toggles via archiveNoindex
- * - Includes max-snippet, noimageindex, notranslate passthrough
+ * - Includes max-snippet, max-video-preview, indexifembedded, unavailable_after, noimageindex, notranslate
  */
 export function generateRobotsDirective(options: RobotsOptions): string | null {
   const {
@@ -146,6 +149,9 @@ export function generateRobotsDirective(options: RobotsOptions): string | null {
     noImageIndex = false,
     noTranslate = false,
     maxImagePreview = 'large',
+    maxVideoPreview,
+    indexIfEmbedded = false,
+    unavailableAfter,
     path = '',
     archiveNoindex,
   } = options;
@@ -177,25 +183,30 @@ export function generateRobotsDirective(options: RobotsOptions): string | null {
   if (shouldNoIndex) {
     directives.push('noindex');
     directives.push(noFollow ? 'nofollow' : 'follow');
+    if (indexIfEmbedded) directives.push('indexifembedded');
   } else {
     directives.push('index');
     directives.push(noFollow ? 'nofollow' : 'follow');
   }
 
   if (noArchive) directives.push('noarchive');
+  const videoPreviewVal = maxVideoPreview !== undefined ? String(maxVideoPreview) : '-1';
   if (noSnippet) {
     directives.push('nosnippet');
   } else if (maxSnippet !== undefined) {
     directives.push(`max-snippet:${maxSnippet}`);
     directives.push(`max-image-preview:${maxImagePreview}`);
-    directives.push('max-video-preview:-1');
+    directives.push(`max-video-preview:${videoPreviewVal}`);
   } else {
     directives.push('max-snippet:-1');
     directives.push(`max-image-preview:${maxImagePreview}`);
-    directives.push('max-video-preview:-1');
+    directives.push(`max-video-preview:${videoPreviewVal}`);
   }
   if (noImageIndex) directives.push('noimageindex');
   if (noTranslate) directives.push('notranslate');
+  if (unavailableAfter && unavailableAfter.trim()) {
+    directives.push(`unavailable_after:${unavailableAfter.trim()}`);
+  }
 
   return directives.join(', ');
 }

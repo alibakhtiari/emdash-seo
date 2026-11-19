@@ -1,12 +1,21 @@
 /**
  * EmDash Native page:metadata Hook Handler.
  * Intercepts page rendering to automatically generate and inject complete SEO metadata into <head>.
- * Outputs PageMetadataContribution[] with meta, links, Open Graph, Twitter, and connected JSON-LD graph.
  */
 
 import type { SeoPluginOptions, PageMetadataEvent, PageMetadataContribution } from '../types.js';
 import { DEFAULT_OPTIONS, resolveSeoVariables } from '../config.js';
-import { cleanOgTitle, normalizeOgLocale, generateRobotsDirective, extractTaxonomyTerms, pickTemplate, templateKeyFor, getPagedNumber, stripPageParam, buildPagedPath } from './metadata-utils.js';
+import {
+  cleanOgTitle,
+  normalizeOgLocale,
+  generateRobotsDirective,
+  extractTaxonomyTerms,
+  pickTemplate,
+  templateKeyFor,
+  getPagedNumber,
+  stripPageParam,
+  buildPagedPath,
+} from './metadata-utils.js';
 import { buildConnectedSchemaGraph } from './schema-builder.js';
 import { generateAutoBreadcrumbs } from './breadcrumbs.js';
 import { buildAlternateLinks, type HreflangEntry } from './hreflang.js';
@@ -28,7 +37,6 @@ export async function handlePageMetadata(
 
   const contributions: PageMetadataContribution[] = [];
 
-  // 1. Titles (metaTitle wins, resolved through per-type titleTemplates)
   const dataSeo: any = (page.content?.data as any)?.seo || {};
   const rawTitle = page.seo?.metaTitle || dataSeo?.metaTitle || page.title || siteName;
   const pageNum = getPagedNumber(path);
@@ -62,8 +70,8 @@ export async function handlePageMetadata(
     ? 'Page not found'
     : (page.seo?.ogTitle || dataSeo?.ogTitle || cleanOgTitle(fullTitle, siteName, separator));
 
-  // 2. Meta Description (metaDescription wins, ogDescription fallback, then per-type template)
-  let description = page.seo?.metaDescription || page.seo?.ogDescription || dataSeo.metaDescription || dataSeo.ogDescription || '';
+  let description =
+    page.seo?.metaDescription || page.seo?.ogDescription || dataSeo.metaDescription || dataSeo.ogDescription || '';
   if (!description) {
     const descTpl = pickTemplate(options.descriptionTemplates, tplKey, undefined);
     if (descTpl) description = resolveSeoVariables(descTpl, templateCtx, templateOpts);
@@ -73,7 +81,6 @@ export async function handlePageMetadata(
     contributions.push({ kind: 'meta', name: 'description', content: description });
   }
 
-  // 2b. Site verification
   if (options.verification?.google && !is404) {
     contributions.push({ kind: 'meta', name: 'google-site-verification', content: options.verification.google });
   }
@@ -87,7 +94,6 @@ export async function handlePageMetadata(
     contributions.push({ kind: 'meta', name: 'p:domain_verify', content: options.verification.pinterest });
   }
 
-  // 3. Robots Directives (Strict 404 suppression)
   const robots = generateRobotsDirective({
     noIndex: page.seo?.noIndex ?? dataSeo.noIndex,
     noFollow: page.seo?.noFollow ?? dataSeo.noFollow,
@@ -97,6 +103,9 @@ export async function handlePageMetadata(
     noImageIndex: page.seo?.noImageIndex ?? dataSeo.noImageIndex,
     noTranslate: page.seo?.noTranslate ?? dataSeo.noTranslate,
     maxImagePreview: page.seo?.maxImagePreview ?? dataSeo.maxImagePreview ?? 'large',
+    maxVideoPreview: dataSeo.maxVideoPreview,
+    indexIfEmbedded: dataSeo.indexIfEmbedded,
+    unavailableAfter: dataSeo.unavailableAfter,
     path,
     archiveNoindex: options.archiveNoindex,
   });
@@ -104,7 +113,6 @@ export async function handlePageMetadata(
     contributions.push({ kind: 'meta', name: 'robots', content: robots });
   }
 
-  // 4. Canonical URL (Strict 404 & noindex suppression; /page/1 collapses to base)
   let canonical: string | null = null;
   if (!is404 && !page.seo?.noIndex) {
     if (page.canonical) {
@@ -128,7 +136,6 @@ export async function handlePageMetadata(
     }
   }
 
-  // 5. Multilingual & hreflang Alternates
   if (ctx && !is404) {
     try {
       const { isI18nEnabled, getTranslations, getCollectionInfo, getI18nConfig } = await import('emdash');
@@ -174,91 +181,67 @@ export async function handlePageMetadata(
     }
   }
 
-  // Shared taxonomy / author context (mirrors head-compiler.ts schema path)
   const taxonomy = extractTaxonomyTerms(page.content?.data);
   const category = taxonomy.articleSection || (page.content?.data as any)?.category;
   const keywords = taxonomy.keywords?.length ? taxonomy.keywords : (dataSeo?.focusKeywords || []);
   const toAuthor = (v: any) => (typeof v === 'string' ? { name: v } : v);
-  const author = toAuthor(page.seo?.author) || toAuthor(dataSeo.author) || (page.articleMeta?.author ? { name: page.articleMeta.author } : undefined);
+  const author =
+    toAuthor(page.seo?.author) ||
+    toAuthor(dataSeo.author) ||
+    (page.articleMeta?.author ? { name: page.articleMeta.author } : undefined);
   const reviewedBy = toAuthor(page.seo?.reviewedBy) || toAuthor(dataSeo.reviewedBy);
   const speakableSelectors = page.seo?.speakableSelectors || dataSeo.speakableSelectors;
   const howToSteps = page.seo?.howToSteps || dataSeo.howToSteps;
   const faqs = page.seo?.faqs || dataSeo.faqs || (page.content?.data as any)?.faqs || [];
   const toc = page.seo?.toc || (page.content?.data as any)?.toc || [];
-  const breadcrumbs = page.seo?.breadcrumbs || (page.content?.data as any)?.breadcrumbs || generateAutoBreadcrumbs(path, siteUrl, ogTitle || fullTitle, category);
+  const breadcrumbs =
+    page.seo?.breadcrumbs ||
+    (page.content?.data as any)?.breadcrumbs ||
+    generateAutoBreadcrumbs(path, siteUrl, ogTitle || fullTitle, category);
 
-  // 6. Open Graph
-  contributions.push({
-    kind: 'property',
-    property: 'og:site_name',
-    content: siteName,
-  });
+  contributions.push({ kind: 'property', property: 'og:site_name', content: siteName });
+  contributions.push({ kind: 'property', property: 'og:locale', content: normalizeOgLocale(locale) });
 
-  contributions.push({
-    kind: 'property',
-    property: 'og:locale',
-    content: normalizeOgLocale(locale),
-  });
+  const resolvedImage =
+    page.image ||
+    dataSeo.ogImage ||
+    options.defaultOgImage ||
+    (options.enableDynamicOgFallback && !is404
+      ? `${siteUrl}/_emdash/api/seo/v1/og-card.svg?title=${encodeURIComponent(ogTitle || fullTitle)}&category=${encodeURIComponent(String(category || 'Insights'))}`
+      : undefined);
 
   if (!is404) {
     const rawOgType = page.seo?.ogType || dataSeo?.ogType;
     const resolvedOgType = rawOgType || (page.kind === 'content' ? 'article' : 'website');
     const ogTypeOut = resolvedOgType === 'service' ? 'website' : resolvedOgType;
-    contributions.push({
-      kind: 'property',
-      property: 'og:type',
-      content: ogTypeOut,
-    });
+    contributions.push({ kind: 'property', property: 'og:type', content: ogTypeOut });
 
     if (options.fbAppId) {
       contributions.push({ kind: 'property', property: 'fb:app_id', content: options.fbAppId });
     }
+    if (ogTitle) contributions.push({ kind: 'property', property: 'og:title', content: ogTitle });
+    if (description) contributions.push({ kind: 'property', property: 'og:description', content: description });
+    if (canonical) contributions.push({ kind: 'property', property: 'og:url', content: canonical });
 
-    if (ogTitle) {
-      contributions.push({ kind: 'property', property: 'og:title', content: ogTitle });
-    }
-
-    if (description) {
-      contributions.push({ kind: 'property', property: 'og:description', content: description });
-    }
-
-    if (canonical) {
-      contributions.push({ kind: 'property', property: 'og:url', content: canonical });
-    }
-
-    const image = page.image || dataSeo.ogImage || options.defaultOgImage;
-    if (image) {
-      contributions.push({ kind: 'property', property: 'og:image', content: image });
+    if (resolvedImage) {
+      contributions.push({ kind: 'property', property: 'og:image', content: resolvedImage });
       contributions.push({ kind: 'property', property: 'og:image:width', content: '1200' });
       contributions.push({ kind: 'property', property: 'og:image:height', content: '630' });
       contributions.push({ kind: 'property', property: 'og:image:alt', content: ogTitle || fullTitle });
-      if (image.startsWith('https://')) {
-        contributions.push({ kind: 'property', property: 'og:image:secure_url', content: image });
+      if (resolvedImage.startsWith('https://')) {
+        contributions.push({ kind: 'property', property: 'og:image:secure_url', content: resolvedImage });
       }
     }
 
-    // Article published / author
     if ((page.kind === 'content' || resolvedOgType === 'article') && (page.articleMeta || author)) {
       if (page.articleMeta?.publishedTime) {
-        contributions.push({
-          kind: 'property',
-          property: 'article:published_time',
-          content: page.articleMeta.publishedTime,
-        });
+        contributions.push({ kind: 'property', property: 'article:published_time', content: page.articleMeta.publishedTime });
       }
       if (page.articleMeta?.modifiedTime) {
-        contributions.push({
-          kind: 'property',
-          property: 'article:modified_time',
-          content: page.articleMeta.modifiedTime,
-        });
+        contributions.push({ kind: 'property', property: 'article:modified_time', content: page.articleMeta.modifiedTime });
       }
       if (typeof page.articleMeta?.author === 'string') {
-        contributions.push({
-          kind: 'property',
-          property: 'article:author',
-          content: page.articleMeta.author,
-        });
+        contributions.push({ kind: 'property', property: 'article:author', content: page.articleMeta.author });
       }
       if (category) {
         contributions.push({ kind: 'property', property: 'article:section', content: category });
@@ -268,32 +251,21 @@ export async function handlePageMetadata(
       }
     }
 
-    // 7. Twitter Card
     contributions.push({
       kind: 'meta',
       name: 'twitter:card',
-      content: image ? 'summary_large_image' : 'summary',
+      content: resolvedImage ? 'summary_large_image' : 'summary',
     });
-
-    if (ogTitle) {
-      contributions.push({ kind: 'meta', name: 'twitter:title', content: ogTitle });
-    }
-    if (description) {
-      contributions.push({ kind: 'meta', name: 'twitter:description', content: description });
-    }
-    if (image) {
-      contributions.push({ kind: 'meta', name: 'twitter:image', content: image });
+    if (ogTitle) contributions.push({ kind: 'meta', name: 'twitter:title', content: ogTitle });
+    if (description) contributions.push({ kind: 'meta', name: 'twitter:description', content: description });
+    if (resolvedImage) {
+      contributions.push({ kind: 'meta', name: 'twitter:image', content: resolvedImage });
       contributions.push({ kind: 'meta', name: 'twitter:image:alt', content: ogTitle || fullTitle });
     }
-    if (options.twitterSite) {
-      contributions.push({ kind: 'meta', name: 'twitter:site', content: options.twitterSite });
-    }
-    if (options.twitterCreator) {
-      contributions.push({ kind: 'meta', name: 'twitter:creator', content: options.twitterCreator });
-    }
+    if (options.twitterSite) contributions.push({ kind: 'meta', name: 'twitter:site', content: options.twitterSite });
+    if (options.twitterCreator) contributions.push({ kind: 'meta', name: 'twitter:creator', content: options.twitterCreator });
   }
 
-  // 8. JSON-LD Connected Schema Graph (Omitted on 404)
   if (!is404 && canonical) {
     const schema = buildConnectedSchemaGraph({
       siteUrl,
@@ -301,7 +273,7 @@ export async function handlePageMetadata(
       canonicalUrl: canonical,
       title: fullTitle,
       description,
-      imageUrl: page.image || dataSeo.ogImage || options.defaultOgImage,
+      imageUrl: resolvedImage,
       datePublished: page.articleMeta?.publishedTime,
       dateModified: page.articleMeta?.modifiedTime,
       authorName: (author as any)?.name || page.articleMeta?.author || 'Editorial Team',
@@ -323,31 +295,22 @@ export async function handlePageMetadata(
       blogName: options.blogName,
       navigationItems: options.navigationItems,
       keywords,
+      detectedEntities: dataSeo.detectedEntities,
+      wordCount: dataSeo.wordCount,
+      readingTimeMinutes: dataSeo.readingTimeMinutes,
+      citations: dataSeo.citations,
       articleSection: taxonomy.articleSection || category,
       customGraphNodes: (page.content?.data as any)?.customGraphNodes || [],
     });
 
-    contributions.push({
-      kind: 'jsonld',
-      id: 'primary',
-      graph: schema,
-    });
+    contributions.push({ kind: 'jsonld', id: 'primary', graph: schema });
   }
 
-  // 9. NLWeb Agent Link Discovery + llms.txt discovery link
   if (options.nlwebEndpoint && !is404) {
-    contributions.push({
-      kind: 'link',
-      rel: 'nlweb',
-      href: options.nlwebEndpoint,
-    });
+    contributions.push({ kind: 'link', rel: 'nlweb', href: options.nlwebEndpoint });
   }
   if (options.enableLlmsTxt !== false && !is404) {
-    contributions.push({
-      kind: 'link',
-      rel: 'alternate',
-      href: `${siteUrl}/llms.txt`,
-    });
+    contributions.push({ kind: 'link', rel: 'alternate', href: `${siteUrl}/llms.txt` });
   }
 
   return contributions;
