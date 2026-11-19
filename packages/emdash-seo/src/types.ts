@@ -2,6 +2,9 @@
  * Strict TypeScript types for @emdash/plugin-seo
  */
 
+import type { ProductReturnPolicy, ProductShippingDetails } from './types-page.js';
+export * from './types-page.js';
+
 export interface FaqItem {
   question: string;
   answer: string;
@@ -97,6 +100,9 @@ export interface EntrySeoMetadata {
   noImageIndex?: boolean;
   noTranslate?: boolean;
   maxImagePreview?: 'none' | 'standard' | 'large';
+  maxVideoPreview?: number | string;
+  indexIfEmbedded?: boolean;
+  unavailableAfter?: string;
   ogTitle?: string;
   ogDescription?: string;
   ogImage?: string;
@@ -105,18 +111,28 @@ export interface EntrySeoMetadata {
   twitterTitle?: string;
   twitterDescription?: string;
   twitterImage?: string;
-  schemaType?: 'CleaningService' | 'LocalBusiness' | 'Service' | 'Article' | 'BlogPosting' | 'TechArticle' | 'NewsArticle' | 'FAQPage' | 'HowTo' | 'AboutPage' | 'ContactPage' | 'ProfilePage' | 'Product' | 'Review' | 'Event' | 'Recipe' | 'VideoObject' | 'Course' | 'JobPosting' | 'CollectionPage' | 'SearchResultsPage' | 'MedicalWebPage' | 'None' | (string & {});
+  schemaType?: 'CleaningService' | 'LocalBusiness' | 'Service' | 'Article' | 'BlogPosting' | 'TechArticle' | 'NewsArticle' | 'FAQPage' | 'HowTo' | 'AboutPage' | 'ContactPage' | 'ProfilePage' | 'Product' | 'SoftwareApplication' | 'WebApplication' | 'Dataset' | 'Review' | 'Event' | 'Recipe' | 'VideoObject' | 'Course' | 'JobPosting' | 'CollectionPage' | 'SearchResultsPage' | 'MedicalWebPage' | 'None' | (string & {});
   schemaOverrides?: Record<string, any>;
-  aggregateRating?: {
-    ratingValue: string | number;
-    reviewCount: string | number;
-  };
+  aggregateRating?: { ratingValue: string | number; reviewCount: string | number };
   sku?: string;
   gtin?: string;
+  mpn?: string;
   brand?: string;
   price?: string | number;
   priceCurrency?: string;
+  priceValidUntil?: string;
+  itemCondition?: string;
   availability?: string;
+  shippingDetails?: ProductShippingDetails;
+  hasMerchantReturnPolicy?: ProductReturnPolicy;
+  detectedEntities?: string[];
+  wordCount?: number;
+  readingTimeMinutes?: number;
+  citations?: string[];
+  hasToc?: boolean;
+  blogDeliveryScore?: number;
+  compositeGeoScore?: number;
+  antiSlopScore?: number;
   faqs?: FaqItem[];
   author?: AuthorProfile;
   reviewedBy?: AuthorProfile;
@@ -124,10 +140,8 @@ export interface EntrySeoMetadata {
   howToSteps?: HowToStep[];
   primaryCategory?: string;
   cornerstone?: boolean;
-  geoOptimization?: Partial<GeoMetrics>;
-  aeoOptimization?: Partial<AeoMetrics>;
-
-  // Pre-rendered cache records (populated on save/publish for sub-0.1ms edge SSR)
+  geoOptimization?: Record<string, any>;
+  aeoOptimization?: Record<string, any>;
   _cachedHead?: string;
   _cachedSchemaGraph?: string;
   _cachedAt?: string;
@@ -138,7 +152,6 @@ export interface LocalBusinessInfo {
   name: string;
   legalName?: string;
   description?: string;
-  /** Explicit schema.org LocalBusiness subtype (e.g. Restaurant, Dentist). Auto-inferred when omitted. */
   businessType?: string;
   url: string;
   logo: string;
@@ -152,18 +165,11 @@ export interface LocalBusinessInfo {
     postalCode: string;
     addressCountry: string;
   };
-  geoCoordinates?: {
-    latitude: string | number;
-    longitude: string | number;
-  };
+  geoCoordinates?: { latitude: string | number; longitude: string | number };
   geoRadiusMeters?: string | number;
   openingHours?: string[];
   sameAs?: string[];
-  aggregateRating?: {
-    ratingValue: string | number;
-    reviewCount: string | number;
-  };
-  /** Branch locations (cap 5 emitted) for multi-location businesses. */
+  aggregateRating?: { ratingValue: string | number; reviewCount: string | number };
   locations?: LocalBusinessBranch[];
 }
 
@@ -176,10 +182,7 @@ export interface LocalBusinessBranch {
     postalCode?: string;
     addressCountry?: string;
   };
-  geoCoordinates?: {
-    latitude: string | number;
-    longitude: string | number;
-  };
+  geoCoordinates?: { latitude: string | number; longitude: string | number };
   openingHours?: string[];
 }
 
@@ -197,6 +200,10 @@ export interface SeoPluginModules {
   auditApi?: boolean;
   indexNow?: boolean;
   fuzzyRedirects?: boolean;
+  agentManifest?: boolean;
+  markdownEndpoint?: boolean;
+  embeddedSkillsApi?: boolean;
+  dynamicOgCard?: boolean;
 }
 
 export type SeoTemplateKey =
@@ -237,8 +244,8 @@ export interface SeoSitemapOptions {
 export interface SeoPluginOptions {
   siteUrl: string;
   siteName: string;
-  defaultTitleTemplate?: string; // e.g. "%title% %separator% %siteName%"
-  defaultSeparator?: string; // e.g. " | " or " — "
+  defaultTitleTemplate?: string;
+  defaultSeparator?: string;
   defaultOgImage?: string;
   defaultDescription?: string;
   titleTemplates?: Partial<Record<SeoTemplateKey, string>>;
@@ -255,9 +262,7 @@ export interface SeoPluginOptions {
   enableLlmsTxt?: boolean;
   enableSitemap?: boolean;
   enableRobots?: boolean;
-  /** Legacy boolean: true maps to aiCrawlerPolicy 'block-all'. */
   blockAiBots?: boolean;
-  /** Granular AI crawler policy; wins over blockAiBots when set. */
   aiCrawlerPolicy?: 'allow-all' | 'search-only' | 'block-all';
   enableRedirects?: boolean;
   enableIndexNow?: boolean;
@@ -275,13 +280,16 @@ export interface SeoPluginOptions {
   defaultSpeakableSelectors?: string[];
   enableGeoOptimization?: boolean;
   enableAeoOptimization?: boolean;
+  enableDynamicOgFallback?: boolean;
+  enableAgentManifest?: boolean;
+  enableMarkdownEndpoint?: boolean;
   modules?: SeoPluginModules;
 }
 
 export interface BreadcrumbItem {
   name: string;
   url?: string;
-  item?: string; // Schema.org alias for url
+  item?: string;
 }
 
 export interface ContentCheck {
@@ -461,58 +469,3 @@ export interface AuditSnapshot {
     issues: string[];
   }[];
 }
-
-export type PageMetadataContribution =
-  | { kind: 'meta'; name: string; content: string }
-  | { kind: 'property'; property: string; content: string }
-  | { kind: 'link'; rel: string; href: string; hreflang?: string; key?: string }
-  | { kind: 'jsonld'; id: string; graph: Record<string, any> };
-
-export interface PageMetadataEvent {
-  page: {
-    url: string;
-    path?: string;
-    title?: string;
-    description?: string;
-    image?: string;
-    canonical?: string;
-    siteName?: string;
-    locale?: string;
-    kind?: 'content' | 'index' | 'archive' | 'custom';
-    seo?: {
-      metaTitle?: string;
-      metaDescription?: string;
-      ogDescription?: string;
-      ogTitle?: string;
-      ogType?: 'website' | 'article' | 'service' | 'product';
-      robots?: string;
-      noIndex?: boolean;
-      noFollow?: boolean;
-      noArchive?: boolean;
-      noSnippet?: boolean;
-      maxSnippet?: number | string;
-      noImageIndex?: boolean;
-      noTranslate?: boolean;
-      maxImagePreview?: 'none' | 'standard' | 'large';
-      author?: AuthorProfile | string;
-      reviewedBy?: AuthorProfile | string;
-      speakableSelectors?: string[];
-      howToSteps?: HowToStep[];
-      faqs?: FaqItem[];
-      breadcrumbs?: BreadcrumbItem[];
-      toc?: Array<{ id: string; text: string; level: 2 | 3 }>;
-    };
-    content?: {
-      id: string;
-      collection: string;
-      slug?: string;
-      data?: Record<string, any>;
-    };
-    articleMeta?: {
-      publishedTime?: string;
-      modifiedTime?: string;
-      author?: string;
-    };
-  };
-}
-
