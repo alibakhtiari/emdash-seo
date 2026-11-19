@@ -5,8 +5,13 @@ import { SerpPreviewPage } from '../admin-preview.js';
 import { ReadabilityAdminPage, ImageAltAuditorAdminPage } from './standalone-pages.js';
 import { FuzzyRedirectsPage } from '../admin-redirects.js';
 import { AuditTab, LinksTab, BulkMetaTab } from './settings/HubDataTabs.js';
+import { BlogGeoStudioTab } from './settings/BlogGeoStudioTab.js';
 import { CornerstonePanel } from './settings/CornerstonePanel.js';
 import { RoleCapsPanel } from './settings/RoleCapsPanel.js';
+import {
+  BreadcrumbLabelsEditor,
+  BreadcrumbRulesEditor,
+} from './settings/BreadcrumbsSettingsEditor.js';
 import {
   IconSettings,
   IconSearch,
@@ -16,7 +21,10 @@ import {
   IconChecklist,
   IconList,
   IconEdit,
+  IconSparkles,
 } from './icons.js';
+
+export { BreadcrumbLabelsEditor, BreadcrumbRulesEditor };
 
 const API = '/_emdash/api/plugins/emdash-seo';
 
@@ -42,8 +50,9 @@ export interface FieldDef {
 
 export const FIELDS: FieldDef[] = [
   { key: 'siteRepresents', type: 'select', label: 'Site represents', description: 'Does this site represent a person or an organization?', options: [{ value: 'person', label: 'Person' }, { value: 'organization', label: 'Organization' }], default: 'person', section: 'general' },
-  { key: 'separator', type: 'select', label: 'Title separator', description: 'Character between page title and site name', options: [{ value: ' — ', label: '— (em dash)' }, { value: ' | ', label: '| (pipe)' }, { value: ' - ', label: '- (hyphen)' }, { value: ' · ', label: '· (dot)' }], default: ' — ', section: 'general' },
+  { key: 'separator', type: 'select', label: 'Title separator', description: 'Character between page title and site name', options: [{ value: ' — ', label: '— (em dash)' }, { value: ' | ', label: '| (pipe)' }, { value: ' - ', label: '- (hyphen)' }, { value: ' · ', label: '· (dot)' }], default: ' | ', section: 'general' },
   { key: 'defaultDescription', type: 'string', label: 'Default meta description', description: 'Fallback for pages without their own', multiline: true, section: 'general' },
+  { key: 'enableDynamicOgFallback', type: 'select', label: 'Dynamic SVG OpenGraph Card Fallback', description: 'Generate a 1200x630 edge SVG social card when a post lacks a featured image', options: [{ value: 'true', label: 'Enabled' }, { value: 'false', label: 'Disabled' }], default: 'true', section: 'general' },
   { key: 'personName', type: 'string', label: 'Person name', description: 'Full name of the person this site represents', section: 'person' },
   { key: 'personDescription', type: 'string', label: 'Person bio', description: 'Short biography (max 250 characters for schema.org)', multiline: true, section: 'person' },
   { key: 'personImageUrl', type: 'string', label: 'Person image URL', description: 'URL to the person\'s photo', section: 'person' },
@@ -61,17 +70,17 @@ export const FIELDS: FieldDef[] = [
   { key: 'socialMastodon', type: 'string', label: 'Mastodon URL', section: 'social' },
   { key: 'socialWikipedia', type: 'string', label: 'Wikipedia URL', section: 'social' },
   { key: 'defaultAuthorName', type: 'string', label: 'Default author name', description: 'Fallback author for articles and posts without an explicit author', section: 'author' },
-  { key: 'defaultAuthorJobTitle', type: 'string', label: 'Author job title / credentials', description: 'Job title or specialty for schema.org Person E-E-A-T (e.g. Master Cleaner, Lead Editor)', section: 'author' },
+  { key: 'defaultAuthorJobTitle', type: 'string', label: 'Author job title / credentials', description: 'Job title or specialty for schema.org Person E-E-A-T (e.g. Lead Architect, Senior Editor)', section: 'author' },
   { key: 'defaultAuthorWorksFor', type: 'string', label: 'Author affiliated organization', description: 'Company or institution the author represents', section: 'author' },
   { key: 'defaultAuthorImageUrl', type: 'string', label: 'Author photo / avatar URL', description: 'Square avatar photo for Person schema', section: 'author' },
-  { key: 'defaultAuthorSameAs', type: 'string', label: 'Author authority links (sameAs)', description: 'Comma-separated URLs to author\'s LinkedIn, Twitter, Wikipedia, or MuckRack profiles', multiline: true, section: 'author' },
-  { key: 'enableGeoOptimization', type: 'select', label: 'GEO (Generative Engine Optimization)', description: 'Optimize content for AI search engines (ChatGPT Search, Google Gemini AI Overviews, Perplexity)', options: [{ value: 'true', label: 'Enabled' }, { value: 'false', label: 'Disabled' }], default: 'true', section: 'geo_aeo' },
+  { key: 'defaultAuthorSameAs', type: 'string', label: 'Author authority links (sameAs)', description: 'Comma-separated URLs to author LinkedIn, GitHub, Wikipedia, or MuckRack profiles', multiline: true, section: 'author' },
+  { key: 'enableGeoOptimization', type: 'select', label: 'GEO (Generative Engine Optimization)', description: 'Optimize content for AI search engines (ChatGPT Search, Google AI Overviews, Perplexity, Claude)', options: [{ value: 'true', label: 'Enabled' }, { value: 'false', label: 'Disabled' }], default: 'true', section: 'geo_aeo' },
   { key: 'enableAeoOptimization', type: 'select', label: 'AEO (Answer Engine Optimization)', description: 'Optimize for voice search & Google Featured Snippets with direct answers and speakable specs', options: [{ value: 'true', label: 'Enabled' }, { value: 'false', label: 'Disabled' }], default: 'true', section: 'geo_aeo' },
   { key: 'defaultSpeakableSelectors', type: 'string', label: 'Speakable CSS Selectors', description: 'CSS selectors for voice assistants (comma-separated, e.g. #field-excerpt, .post-lead, .aeo-summary)', default: '#field-excerpt, .post-lead, .aeo-summary', section: 'geo_aeo' },
   { key: 'nlwebEndpoint', type: 'string', label: 'NLWeb endpoint URL', description: 'Absolute URL of conversational endpoint for agent discovery. Emits <link rel="nlweb" href="...">.', section: 'discovery' },
-  { key: 'digest_enabled', type: 'select', label: 'Weekly audit digest', description: 'Run the sitewide audit weekly via host cron and email score deltas (requires email provider).', options: [{ value: 'false', label: 'Disabled' }, { value: 'true', label: 'Enabled' }], default: 'false', section: 'discovery' },
+  { key: 'digest_enabled', type: 'select', label: 'Weekly audit digest', description: 'Run the sitewide audit weekly via host cron and email score deltas.', options: [{ value: 'false', label: 'Disabled' }, { value: 'true', label: 'Enabled' }], default: 'false', section: 'discovery' },
   { key: 'digest_email', type: 'string', label: 'Digest recipient email', description: 'Where the weekly SEO digest is sent.', section: 'discovery' },
-  { key: 'aiCrawlerPolicy', type: 'select', label: 'AI crawler policy', description: 'Allow all AI bots, search citers only (recommended: citations without training), or block all. llms.txt stays open as the consented channel.', options: [{ value: 'allow-all', label: 'Allow all' }, { value: 'search-only', label: 'Search citers only (recommended)' }, { value: 'block-all', label: 'Block all' }], default: 'allow-all', section: 'discovery' },
+  { key: 'aiCrawlerPolicy', type: 'select', label: 'AI crawler policy', description: 'Allow all AI bots, search citers only (recommended: citations without training), or block all. llms.txt and /.well-known/mcp.json stay open.', options: [{ value: 'allow-all', label: 'Allow all' }, { value: 'search-only', label: 'Search citers only (recommended)' }, { value: 'block-all', label: 'Block all' }], default: 'allow-all', section: 'discovery' },
   { key: 'noindexCategory', type: 'select', label: 'Noindex category archives', description: 'Prevent category archive pages from appearing in search results', options: [{ value: 'true', label: 'Noindex' }, { value: 'false', label: 'Index' }], default: 'false', section: 'taxonomies' },
   { key: 'noindexTag', type: 'select', label: 'Noindex tag archives', description: 'Prevent tag archive pages from appearing in search results', options: [{ value: 'true', label: 'Noindex' }, { value: 'false', label: 'Index' }], default: 'false', section: 'taxonomies' },
   { key: 'noindexAuthor', type: 'select', label: 'Noindex author archives', description: 'Prevent author archive pages from appearing in search results', options: [{ value: 'true', label: 'Noindex' }, { value: 'false', label: 'Index' }], default: 'false', section: 'taxonomies' },
@@ -120,18 +129,11 @@ export function Field({ field, value, onChange }: { field: FieldDef; value: stri
   );
 }
 
-import {
-  BreadcrumbLabelsEditor,
-  BreadcrumbRulesEditor,
-} from './settings/BreadcrumbsSettingsEditor.js';
-
-export { BreadcrumbLabelsEditor, BreadcrumbRulesEditor };
-
-
-type HubTab = 'settings' | 'preview' | 'readability' | 'alts' | 'redirects' | 'audit' | 'links' | 'bulk';
+type HubTab = 'settings' | 'studio' | 'preview' | 'readability' | 'alts' | 'redirects' | 'audit' | 'links' | 'bulk';
 
 const HUB_TABS: Array<{ id: HubTab; label: string; Icon: (p: { size?: number }) => React.ReactElement }> = [
   { id: 'settings', label: 'SEO Settings', Icon: IconSettings },
+  { id: 'studio', label: 'Blog & GEO Studio', Icon: IconSparkles },
   { id: 'preview', label: 'SERP & Social Preview', Icon: IconSearch },
   { id: 'readability', label: 'Readability Checker', Icon: IconBook },
   { id: 'alts', label: 'Alt Image Auditor', Icon: IconImage },
@@ -216,19 +218,19 @@ export function SettingsPage() {
   ];
 
   return (
-    <div style={{ maxWidth: 840, padding: '1.5rem 0', color: 'var(--text-color-kumo-default, #ededed)' }}>
-      {/* WebABC SEO Header */}
+    <div style={{ maxWidth: 860, padding: '1.5rem 0', color: 'var(--text-color-kumo-default, #ededed)' }}>
       <div style={{ marginBottom: '1.25rem' }}>
         <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-color-kumo-strong, #ffffff)' }}>
           WebABC SEO
         </h1>
         <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8125rem', color: 'var(--text-color-kumo-subtle, #a0a0a0)' }}>
-          Comprehensive Search, Generative AI (GEO) & Answer Engine (AEO) Optimization Suite
+          Search, Generative AI (GEO), Answer Engine (AEO) & Blog Content Engine Suite
         </p>
       </div>
 
-      {/* Top Tab Navigation */}
       <div
+        role="tablist"
+        aria-label="WebABC SEO Hub Tabs"
         style={{
           display: 'flex',
           gap: '0.375rem',
@@ -242,6 +244,8 @@ export function SettingsPage() {
           <button
             key={id}
             type="button"
+            role="tab"
+            aria-selected={hubTab === id}
             onClick={() => {
               setHubTab(id);
               if (typeof window !== 'undefined') window.location.hash = id;
@@ -323,7 +327,7 @@ export function SettingsPage() {
               Content Types & Live Editor Integration
             </h3>
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-color-kumo-subtle, #a0a0a0)', marginBottom: '0.75rem' }}>
-              Enable the real-time Focus Keyword, Hemingway Readability Checker, Alt Auditor, and SERP Preview widgets directly inside the content editor for new posts, pages, and custom content types.
+              Enable real-time Focus Keyword, Readability Checker, Blog/GEO Studio, Alt Auditor, and SERP Preview widgets inside the content editor.
             </p>
             <ContentTypesIntegrationPanel />
           </div>
@@ -342,6 +346,7 @@ export function SettingsPage() {
         </div>
       )}
 
+      {hubTab === 'studio' && <BlogGeoStudioTab authorName={settings.defaultAuthorName} />}
       {hubTab === 'preview' && <SerpPreviewPage />}
       {hubTab === 'readability' && <ReadabilityAdminPage />}
       {hubTab === 'alts' && <ImageAltAuditorAdminPage />}

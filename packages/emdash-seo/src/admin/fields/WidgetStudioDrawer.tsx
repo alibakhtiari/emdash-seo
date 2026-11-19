@@ -15,6 +15,7 @@ import { WidgetSerpTab } from './WidgetSerpTab.js';
 import { WidgetChecklistTab } from './WidgetChecklistTab.js';
 import { WidgetGeoAeoTab } from './WidgetGeoAeoTab.js';
 import { WidgetSchemaAuthorTab } from './WidgetSchemaAuthorTab.js';
+import { BlogGeoStudioTab } from '../settings/BlogGeoStudioTab.js';
 import {
   IconBook,
   IconBot,
@@ -22,11 +23,21 @@ import {
   IconImage,
   IconSearch,
   IconChecklist,
+  IconSparkles,
 } from '../icons.js';
 
+export type StudioDrawerTab =
+  | 'readability'
+  | 'alts'
+  | 'serp'
+  | 'checklist'
+  | 'geo-aeo'
+  | 'schema-author'
+  | 'blog-studio';
+
 export interface WidgetStudioDrawerProps {
-  activeTab: 'readability' | 'alts' | 'serp' | 'checklist' | 'geo-aeo' | 'schema-author';
-  setActiveTab: (tab: 'readability' | 'alts' | 'serp' | 'checklist' | 'geo-aeo' | 'schema-author') => void;
+  activeTab: StudioDrawerTab;
+  setActiveTab: (tab: StudioDrawerTab) => void;
   readability: DetailedReadabilityReport;
   altAudit: AltAuditReport;
   geoAeoReport: GeoAeoReport;
@@ -71,6 +82,16 @@ export function WidgetStudioDrawer({
   keyword,
   refreshSnapshot,
 }: WidgetStudioDrawerProps) {
+  const tabs: Array<{ id: StudioDrawerTab; label: string; Icon: (p: { size?: number }) => React.ReactElement }> = [
+    { id: 'readability', label: 'Readability', Icon: IconBook },
+    { id: 'geo-aeo', label: `GEO & AEO AI (${geoAeoReport.overallAiScore}%)`, Icon: IconBot },
+    { id: 'blog-studio', label: 'Blog & Anti-Slop', Icon: IconSparkles },
+    { id: 'schema-author', label: 'Schema & Author', Icon: IconTag },
+    { id: 'alts', label: `Image Alts (${snapshot.images.length})`, Icon: IconImage },
+    { id: 'serp', label: 'SERP & Social Preview', Icon: IconSearch },
+    { id: 'checklist', label: 'Checklist', Icon: IconChecklist },
+  ];
+
   return (
     <div
       style={{
@@ -82,137 +103,50 @@ export function WidgetStudioDrawer({
         gap: '0.75rem',
       }}
     >
-      {/* Subtabs with SVG Icons */}
-      <div style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.375rem', flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          onClick={() => setActiveTab('readability')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.3rem',
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: 'none',
-            background: activeTab === 'readability' ? 'var(--color-kumo-control, #2a2a2a)' : 'transparent',
-            color: activeTab === 'readability' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #9ca3af)',
-            fontSize: '0.6875rem',
-            fontWeight: activeTab === 'readability' ? 600 : 400,
-            cursor: 'pointer',
-          }}
-        >
-          <IconBook size={12} />
-          <span>Readability</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('geo-aeo')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.3rem',
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: 'none',
-            background: activeTab === 'geo-aeo' ? 'var(--color-kumo-control, #2a2a2a)' : 'transparent',
-            color: activeTab === 'geo-aeo' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #9ca3af)',
-            fontSize: '0.6875rem',
-            fontWeight: activeTab === 'geo-aeo' ? 600 : 400,
-            cursor: 'pointer',
-          }}
-        >
-          <IconBot size={12} />
-          <span>GEO & AEO AI ({geoAeoReport.overallAiScore}%)</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('schema-author')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.3rem',
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: 'none',
-            background: activeTab === 'schema-author' ? 'var(--color-kumo-control, #2a2a2a)' : 'transparent',
-            color: activeTab === 'schema-author' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #9ca3af)',
-            fontSize: '0.6875rem',
-            fontWeight: activeTab === 'schema-author' ? 600 : 400,
-            cursor: 'pointer',
-          }}
-        >
-          <IconTag size={12} />
-          <span>Schema & Author</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('alts')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.3rem',
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: 'none',
-            background: activeTab === 'alts' ? 'var(--color-kumo-control, #2a2a2a)' : 'transparent',
-            color: activeTab === 'alts' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #9ca3af)',
-            fontSize: '0.6875rem',
-            fontWeight: activeTab === 'alts' ? 600 : 400,
-            cursor: 'pointer',
-          }}
-        >
-          <IconImage size={12} />
-          <span>Image Alts ({snapshot.images.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('serp')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.3rem',
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: 'none',
-            background: activeTab === 'serp' ? 'var(--color-kumo-control, #2a2a2a)' : 'transparent',
-            color: activeTab === 'serp' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #9ca3af)',
-            fontSize: '0.6875rem',
-            fontWeight: activeTab === 'serp' ? 600 : 400,
-            cursor: 'pointer',
-          }}
-        >
-          <IconSearch size={12} />
-          <span>SERP & Social Preview</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('checklist')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.3rem',
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: 'none',
-            background: activeTab === 'checklist' ? 'var(--color-kumo-control, #2a2a2a)' : 'transparent',
-            color: activeTab === 'checklist' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #9ca3af)',
-            fontSize: '0.6875rem',
-            fontWeight: activeTab === 'checklist' ? 600 : 400,
-            cursor: 'pointer',
-          }}
-        >
-          <IconChecklist size={12} />
-          <span>Checklist</span>
-        </button>
+      <div role="tablist" style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.375rem', flexWrap: 'wrap' }}>
+        {tabs.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.25rem 0.5rem',
+              borderRadius: 4,
+              border: 'none',
+              background: activeTab === id ? 'var(--color-kumo-control, #2a2a2a)' : 'transparent',
+              color: activeTab === id ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #9ca3af)',
+              fontSize: '0.6875rem',
+              fontWeight: activeTab === id ? 600 : 400,
+              cursor: 'pointer',
+            }}
+          >
+            <Icon size={12} />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
-      {/* Tab Content */}
       {activeTab === 'readability' && <WidgetReadabilityTab readability={readability} />}
       {activeTab === 'geo-aeo' && (
         <WidgetGeoAeoTab
           geoAeoReport={geoAeoReport}
           onApplyFaqs={(extracted) => setFaqs(extracted)}
           onApplyHowTo={(extracted) => setHowToSteps(extracted)}
+        />
+      )}
+      {activeTab === 'blog-studio' && (
+        <BlogGeoStudioTab
+          compact
+          initialTitle={snapshot.title}
+          initialDescription={snapshot.excerpt}
+          initialKeyword={keyword}
+          initialContent={snapshot.content}
+          authorName={author?.name}
         />
       )}
       {activeTab === 'schema-author' && (

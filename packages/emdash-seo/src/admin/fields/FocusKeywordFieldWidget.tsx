@@ -40,7 +40,7 @@ export function FocusKeywordFieldWidget({
   const [keyword, setKeyword] = React.useState<string>(currentKeyword);
   const [isExpanded, setIsExpanded] = React.useState<boolean>(false);
   const [activeTab, setActiveTab] = React.useState<
-    'readability' | 'geo-aeo' | 'schema-author' | 'alts' | 'serp' | 'checklist'
+    'readability' | 'geo-aeo' | 'blog-studio' | 'schema-author' | 'alts' | 'serp' | 'checklist'
   >('readability');
 
   const [author, setAuthor] = React.useState<AuthorProfile>({ name: 'Editorial Team' });

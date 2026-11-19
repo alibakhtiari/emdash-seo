@@ -78,6 +78,10 @@ export const SCHEMA_TYPE_OPTIONS = [
   { value: 'TechArticle', label: 'Technical Article / Guide' },
   { value: 'NewsArticle', label: 'News Article' },
   { value: 'Service', label: 'Service / Offering' },
+  { value: 'Product', label: 'Product / E-Commerce' },
+  { value: 'SoftwareApplication', label: 'Software / App' },
+  { value: 'WebApplication', label: 'Web Application' },
+  { value: 'Dataset', label: 'Dataset / Benchmark' },
   { value: 'HowTo', label: 'How-To Instruction' },
   { value: 'FAQPage', label: 'FAQ Page' },
   { value: 'AboutPage', label: 'About Page' },
@@ -88,6 +92,8 @@ export function inferSchemaType(title?: string, slug?: string, collection?: stri
   const t = `${title || ''} ${slug || ''} ${text ? text.slice(0, 200) : ''}`.toLowerCase();
   if (t.includes('about')) return 'AboutPage';
   if (t.includes('contact')) return 'ContactPage';
+  if (t.includes('dataset') || t.includes('benchmark data')) return 'Dataset';
+  if (t.includes('plugin') || t.includes('cli tool') || t.includes('sdk')) return 'SoftwareApplication';
   if (t.includes('service') || t.includes('clean') || t.includes('repair') || t.includes('treatment') || t.includes('maintenance')) return 'Service';
   if (t.includes('how to') || t.includes('howto') || t.includes('guide') || t.includes('tutorial')) return 'HowTo';
   if (t.includes('faq') || t.includes('questions')) return 'FAQPage';
@@ -95,4 +101,3 @@ export function inferSchemaType(title?: string, slug?: string, collection?: stri
   if (t.includes('case-study') || t.includes('technical') || t.includes('architecture')) return 'TechArticle';
   return 'Article';
 }
-

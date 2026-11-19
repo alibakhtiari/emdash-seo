@@ -2,6 +2,7 @@ import { SettingsPage, FIELDS, Field, BreadcrumbLabelsEditor, BreadcrumbRulesEdi
 import { ReadabilityAdminPage, ImageAltAuditorAdminPage } from './admin/standalone-pages.js';
 import { extractTextFromContent, extractAllImagesFromContent, type ContentEditorPanelProps } from './admin/content-helpers.js';
 import { ContentEditorSeoPanel, contentEditorPanels } from './admin/content-editor-panel.js';
+import { BlogGeoStudioTab } from './admin/settings/BlogGeoStudioTab.js';
 import { FuzzyRedirectsPage } from './admin-redirects.js';
 import { SerpPreviewPage, LiveSentenceHighlighter, ImageAltAuditorWidget } from './admin-preview.js';
 import { FocusKeywordFieldWidget, SeoSuiteFieldWidget } from './admin/fields/index.js';
@@ -31,6 +32,7 @@ export {
   contentEditorPanels,
   FocusKeywordFieldWidget,
   SeoSuiteFieldWidget,
+  BlogGeoStudioTab,
   extractTextFromContent,
   extractAllImagesFromContent,
   type ContentEditorPanelProps,
@@ -42,4 +44,3 @@ export {
 };
 
 export default pages;
-

@@ -15,10 +15,11 @@ import { EditorOverviewTab } from './editor/EditorOverviewTab.js';
 import { EditorKeywordTab } from './editor/EditorKeywordTab.js';
 import { EditorFaqTab } from './editor/EditorFaqTab.js';
 import { WidgetSerpTab } from './fields/WidgetSerpTab.js';
+import { BlogGeoStudioTab } from './settings/BlogGeoStudioTab.js';
 import type { FaqItem } from '../types.js';
-import { IconTarget, IconStar, IconSparkles } from './icons.js';
+import { IconTarget, IconStar, IconSparkles, IconExternalLink } from './icons.js';
 
-export type EditorPanelTab = 'overview' | 'keyword' | 'serp' | 'faq' | 'highlighter' | 'alts';
+export type EditorPanelTab = 'overview' | 'keyword' | 'blog' | 'serp' | 'faq' | 'highlighter' | 'alts';
 
 export function ContentEditorSeoPanel(props: ContentEditorPanelProps) {
   const { entry } = props;
@@ -29,7 +30,6 @@ export function ContentEditorSeoPanel(props: ContentEditorPanelProps) {
   const initialKeyword = (data.focus_keyword as string) || (seoData.focusKeyword as string) || '';
   const [focusKeyword, setFocusKeyword] = React.useState<string>(initialKeyword);
 
-  // Sync keyword if data updates externally
   React.useEffect(() => {
     const nextKw = (data.focus_keyword as string) || (seoData.focusKeyword as string) || '';
     if (nextKw && nextKw !== focusKeyword) {
@@ -65,8 +65,10 @@ export function ContentEditorSeoPanel(props: ContentEditorPanelProps) {
     [imageContent, focusKeyword]
   );
 
+  const authorRaw = seoData.author as { name?: string } | string | undefined;
+  const authorName = typeof authorRaw === 'string' ? authorRaw : authorRaw?.name;
+
   const seoReport = React.useMemo(() => {
-    const author = seoData.author as { name?: string } | string | undefined;
     return analyzeContent({
       title: postTitle,
       slug: postSlug,
@@ -74,11 +76,11 @@ export function ContentEditorSeoPanel(props: ContentEditorPanelProps) {
       focusKeywords: focusKeyword ? [focusKeyword] : [],
       metaDescription: metaDesc,
       minWordCount: isCornerstone ? 1200 : 600,
-      authorName: typeof author === 'string' ? author : author?.name,
+      authorName,
       reviewerName: typeof seoData.reviewedBy === 'string' ? seoData.reviewedBy : (seoData.reviewedBy as { name?: string } | undefined)?.name,
-      speakableSelectors: Array.isArray(seoData.speakableSelectors) ? seoData.speakableSelectors as string[] : undefined,
+      speakableSelectors: Array.isArray(seoData.speakableSelectors) ? (seoData.speakableSelectors as string[]) : undefined,
     });
-  }, [postTitle, postSlug, textContent, focusKeyword, metaDesc, isCornerstone, seoData.author, seoData.reviewedBy, seoData.speakableSelectors]);
+  }, [postTitle, postSlug, textContent, focusKeyword, metaDesc, isCornerstone, authorName, seoData.reviewedBy, seoData.speakableSelectors]);
 
   const seoScore = seoReport.score;
   const hasContent = textContent.trim().length > 0;
@@ -94,9 +96,18 @@ export function ContentEditorSeoPanel(props: ContentEditorPanelProps) {
     }
   };
 
+  const tabItems: Array<{ id: EditorPanelTab; label: string }> = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'keyword', label: `Keyword${focusKeyword ? ` (${seoScore}/100)` : ''}` },
+    { id: 'blog', label: 'Blog & GEO' },
+    { id: 'serp', label: 'SERP' },
+    { id: 'faq', label: `FAQ (${faqs.length})` },
+    { id: 'highlighter', label: `Sentences (${readability.hardSentencesCount + readability.veryHardSentencesCount})` },
+    { id: 'alts', label: `Images (${altAudit.totalImages})` },
+  ];
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.8125rem', color: 'var(--text-color-kumo-default, #ededed)' }}>
-      {/* Top Badges / Context Pills */}
       <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', alignItems: 'center' }}>
         {focusKeyword ? (
           <button
@@ -195,119 +206,46 @@ export function ContentEditorSeoPanel(props: ContentEditorPanelProps) {
         </div>
       </div>
 
-      {/* Tab Navigation */}
       <div
+        role="tablist"
+        aria-label="SEO editor tabs"
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '0.2rem',
           background: 'var(--color-kumo-recessed, #141414)',
           borderRadius: 6,
           padding: '0.1875rem',
           border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))',
         }}
       >
-        <button
-          type="button"
-          onClick={() => setActiveTab('overview')}
-          style={{
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: activeTab === 'overview' ? '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))' : '1px solid transparent',
-            background: activeTab === 'overview' ? 'var(--color-kumo-tint, #2e2e2e)' : 'transparent',
-            color: activeTab === 'overview' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
-            fontWeight: activeTab === 'overview' ? 600 : 400,
-            cursor: 'pointer',
-            fontSize: '0.75rem',
-          }}
-        >
-          Overview
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('keyword')}
-          style={{
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: activeTab === 'keyword' ? '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))' : '1px solid transparent',
-            background: activeTab === 'keyword' ? 'var(--color-kumo-tint, #2e2e2e)' : 'transparent',
-            color: activeTab === 'keyword' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
-            fontWeight: activeTab === 'keyword' ? 600 : 400,
-            cursor: 'pointer',
-            fontSize: '0.75rem',
-          }}
-        >
-          Keyword {focusKeyword ? `(${seoScore}/100)` : ''}
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('serp')}
-          style={{
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: activeTab === 'serp' ? '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))' : '1px solid transparent',
-            background: activeTab === 'serp' ? 'var(--color-kumo-tint, #2e2e2e)' : 'transparent',
-            color: activeTab === 'serp' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
-            fontWeight: activeTab === 'serp' ? 600 : 400,
-            cursor: 'pointer',
-            fontSize: '0.75rem',
-          }}
-        >
-          SERP
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('faq')}
-          style={{
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: activeTab === 'faq' ? '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))' : '1px solid transparent',
-            background: activeTab === 'faq' ? 'var(--color-kumo-tint, #2e2e2e)' : 'transparent',
-            color: activeTab === 'faq' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
-            fontWeight: activeTab === 'faq' ? 600 : 400,
-            cursor: 'pointer',
-            fontSize: '0.75rem',
-          }}
-        >
-          FAQ ({faqs.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('highlighter')}
-          style={{
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: activeTab === 'highlighter' ? '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))' : '1px solid transparent',
-            background: activeTab === 'highlighter' ? 'var(--color-kumo-tint, #2e2e2e)' : 'transparent',
-            color: activeTab === 'highlighter' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
-            fontWeight: activeTab === 'highlighter' ? 600 : 400,
-            cursor: 'pointer',
-            fontSize: '0.75rem',
-          }}
-        >
-          Sentences ({readability.hardSentencesCount + readability.veryHardSentencesCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('alts')}
-          style={{
-            padding: '0.25rem 0.5rem',
-            borderRadius: 4,
-            border: activeTab === 'alts' ? '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))' : '1px solid transparent',
-            background: activeTab === 'alts' ? 'var(--color-kumo-tint, #2e2e2e)' : 'transparent',
-            color: activeTab === 'alts' ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
-            fontWeight: activeTab === 'alts' ? 600 : 400,
-            cursor: 'pointer',
-            fontSize: '0.75rem',
-          }}
-        >
-          Images ({altAudit.totalImages})
-        </button>
+        {tabItems.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === t.id}
+            onClick={() => setActiveTab(t.id)}
+            style={{
+              padding: '0.25rem 0.45rem',
+              borderRadius: 4,
+              border: activeTab === t.id ? '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))' : '1px solid transparent',
+              background: activeTab === t.id ? 'var(--color-kumo-tint, #2e2e2e)' : 'transparent',
+              color: activeTab === t.id ? 'var(--text-color-kumo-strong, #ffffff)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
+              fontWeight: activeTab === t.id ? 600 : 400,
+              cursor: 'pointer',
+              fontSize: '0.72rem',
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {!hasContent ? (
+      {!hasContent && activeTab !== 'blog' ? (
         <div style={{ padding: '0.75rem', borderRadius: 6, background: 'var(--color-kumo-recessed, #141414)', border: '1px dashed var(--color-kumo-line, rgba(255, 255, 255, 0.15))', color: 'var(--text-color-kumo-subtle, #a0a0a0)', textAlign: 'center' }}>
           <p style={{ margin: 0, fontWeight: 500, color: 'var(--text-color-kumo-strong, #ffffff)' }}>No article body detected</p>
-          <p style={{ margin: '0.25rem 0 0', fontSize: '0.75rem' }}>Add content to your post to calculate live SEO checklist, readability scores, and image alt audits.</p>
+          <p style={{ margin: '0.25rem 0 0', fontSize: '0.75rem' }}>Add content to your post or open Blog & GEO to generate a 12-intent brief outline.</p>
         </div>
       ) : activeTab === 'overview' ? (
         <EditorOverviewTab
@@ -325,52 +263,49 @@ export function ContentEditorSeoPanel(props: ContentEditorPanelProps) {
           isCornerstone={isCornerstone}
           seoReport={seoReport}
         />
+      ) : activeTab === 'blog' ? (
+        <BlogGeoStudioTab
+          compact
+          initialTitle={postTitle}
+          initialSlug={postSlug}
+          initialDescription={metaDesc}
+          initialKeyword={focusKeyword}
+          initialContent={textContent}
+          authorName={authorName}
+        />
       ) : activeTab === 'serp' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <WidgetSerpTab
-            title={postTitle}
-            excerpt={metaDesc}
-            featuredImage={featuredImage}
-            slug={postSlug}
-          />
-        </div>
+        <WidgetSerpTab
+          title={postTitle}
+          excerpt={metaDesc}
+          featuredImage={featuredImage}
+          slug={postSlug}
+        />
       ) : activeTab === 'faq' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <EditorFaqTab faqs={faqs} onChange={handleFaqChange} />
-        </div>
+        <EditorFaqTab faqs={faqs} onChange={handleFaqChange} />
       ) : activeTab === 'highlighter' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <LiveSentenceHighlighter
-            content={textContent}
-            showEditor={false}
-            defaultViewMode="preview"
-          />
-        </div>
+        <LiveSentenceHighlighter content={textContent} showEditor={false} defaultViewMode="preview" />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <ImageAltAuditorWidget
-            content={imageContent}
-          />
-        </div>
+        <ImageAltAuditorWidget content={imageContent} />
       )}
 
-      {/* Standalone Tool Links */}
       <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))', display: 'flex', justifyContent: 'space-between', fontSize: '0.6875rem' }}>
         <a
           href="/_emdash/admin/plugins/emdash-seo/readability"
           target="_blank"
           rel="noopener noreferrer"
-          style={{ color: 'var(--color-kumo-brand, #f6821f)', textDecoration: 'none', fontWeight: 500 }}
+          style={{ color: 'var(--color-kumo-brand, #f6821f)', textDecoration: 'none', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 3 }}
         >
-          Full Readability Editor ↗
+          <span>Full Readability Editor</span>
+          <IconExternalLink size={10} />
         </a>
         <a
           href="/_emdash/admin/plugins/emdash-seo/alt-auditor"
           target="_blank"
           rel="noopener noreferrer"
-          style={{ color: 'var(--color-kumo-brand, #f6821f)', textDecoration: 'none', fontWeight: 500 }}
+          style={{ color: 'var(--color-kumo-brand, #f6821f)', textDecoration: 'none', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 3 }}
         >
-          Full Alt Auditor ↗
+          <span>Full Alt Auditor</span>
+          <IconExternalLink size={10} />
         </a>
       </div>
     </div>
