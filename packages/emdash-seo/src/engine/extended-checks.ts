@@ -1,5 +1,7 @@
 import type { ContentCheck } from '../types.js';
 import { auditGeoAeo } from './geo-aeo-analyzer.js';
+import { auditAntiSlopCopy } from './antislop-linter.js';
+import { audit7SignalCitability } from './seo-geo-skill.js';
 
 export interface ExtendedChecksInput {
   title: string;
@@ -33,10 +35,9 @@ const TITLE_SENTIMENT_WORDS = [
 ];
 
 /**
- * Extended parity checks (17-25): secondary keywords, keyphrase/URL/title
+ * Extended parity checks (17-34): secondary keywords, keyphrase/URL/title
  * hygiene, computed readability promoted into the score, E-E-A-T byline,
- * and AI citability fused at info weight. Split from content-analyzer.ts
- * to honor the 500-line file cap.
+ * AI citability, Anti-Slop copy hygiene, and 7-signal passage self-containment.
  */
 export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[] {
   const {
@@ -62,7 +63,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
   } = input;
   const checks: ContentCheck[] = [];
 
-  // 17. Secondary keywords (all focusKeywords beyond the primary appear at least once)
   const secondaries = focusKeywords.slice(1).map((k) => (k || '').trim().toLowerCase()).filter(Boolean);
   if (secondaries.length > 0) {
     const missing = secondaries.filter((kw) => {
@@ -80,7 +80,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
     });
   }
 
-  // 18. Keyphrase length (over-long keyphrases are hard to rank verbatim)
   const kwWords = primaryKw.split(/\s+/).filter(Boolean).length;
   checks.push({
     id: 'keyphrase_length',
@@ -92,7 +91,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : 'Focus keyword is over 4 words; consider a shorter primary keyphrase with the long tail as secondary.',
   });
 
-  // 19. Slug length (short URLs click and rank better)
   const slugLen = slug.length;
   checks.push({
     id: 'slug_length',
@@ -104,7 +102,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : 'Shorten the URL slug to 75 characters or fewer.',
   });
 
-  // 20. Title engagement (numbers lift CTR)
   const titleHasNumber = /\d/.test(title);
   checks.push({
     id: 'title_engagement',
@@ -116,7 +113,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : 'Consider adding a number (year, count, rating) to the SEO title for click-through rate.',
   });
 
-  // 21-23. Computed readability signals promoted into the score
   checks.push({
     id: 'readability_flesch',
     label: `Flesch Reading Ease (${readingEase})`,
@@ -145,7 +141,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : `${longSectionsCount} section(s) exceed 300 words without a subheading. Add H2/H3 breaks.`,
   });
 
-  // 24. E-E-A-T authorship (byline presence)
   const hasAuthor = Boolean((authorName || '').trim());
   checks.push({
     id: 'eeat_author',
@@ -157,7 +152,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : 'Add an author byline with credentials to strengthen E-E-A-T trust signals.',
   });
 
-  // 25. AI citability fused into the grade (info weight)
   const aiScore = auditGeoAeo(content, {
     title,
     focusKeyword: primaryKw,
@@ -173,7 +167,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : `AI citation readiness ${aiScore} is below 60. Add a quotable definition, statistics, and a direct answer near the top.`,
   });
 
-  // 26. Title power/sentiment wording (CTR hint)
   const titleLower = title.toLowerCase();
   const hasPowerWord = [...TITLE_POWER_WORDS, ...TITLE_SENTIMENT_WORDS].some((w) => titleLower.includes(w));
   checks.push({
@@ -186,7 +179,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : 'Consider a power word (ultimate, proven, complete) or sentiment word (best, avoid) in the SEO title.',
   });
 
-  // 27. Long-form TOC presence (>1500 words without subheadings)
   const subCount = h2Count + h3Count;
   const tocOk = wordCount <= 1500 || subCount > 0;
   checks.push({
@@ -199,7 +191,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : 'Content exceeds 1500 words with no H2/H3 subheadings. Add a table of contents with jump links.',
   });
 
-  // 28. Voice-search speakable readiness
   const speakableOk = Array.isArray(speakableSelectors) && speakableSelectors.length > 0;
   checks.push({
     id: 'speakable_readiness',
@@ -211,7 +202,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : 'Configure speakable CSS selectors so voice assistants can read the summary aloud.',
   });
 
-  // 29. E-E-A-T reviewer presence
   const hasReviewer = Boolean((reviewerName || '').trim());
   checks.push({
     id: 'eeat_reviewer',
@@ -223,7 +213,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       : 'Add reviewer credit for YMYL or advice content to strengthen trust signals.',
   });
 
-  // 30. Content freshness (stale content loses AI citations; skipped when undated)
   if (dateModified) {
     const ageDays = (Date.now() - new Date(dateModified).getTime()) / 86400000;
     const fresh = Number.isFinite(ageDays) && ageDays <= 540;
@@ -238,7 +227,6 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
     });
   }
 
-  // 31. Statistic attribution (numbers need named sources for AI trust)
   const hasNumber = /\d/.test(cleanText);
   const hasAttribution = /according to|source:|sources:|study (by|from|shows)|research (by|from|shows)|data (from|shows)|reported by/i.test(cleanText);
   if (hasNumber) {
@@ -249,11 +237,10 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
       severity: 'info',
       message: hasAttribution
         ? 'Statistics are attributed to named sources.'
-        : 'Attribute statistics to named sources ("according to…") — sourced numbers earn more AI citations.',
+        : 'Attribute statistics to named sources ("according to...") since sourced numbers earn more AI citations.',
     });
   }
 
-  // 32. Outbound-authority citations (gov/edu/reference + configured domains)
   const authorityMatchers: RegExp[] = [
     /\.gov(\.|$)/, /\.edu(\.|$)/, /\.ac\.[a-z]{2}$/, /(^|\.)wikipedia\.org$/,
     /(^|\.)nih\.gov$/, /(^|\.)who\.int$/, /(^|\.)nature\.com$/,
@@ -274,6 +261,31 @@ export function extendedContentChecks(input: ExtendedChecksInput): ContentCheck[
         : 'Link claims to an authoritative reference (government, academic, or primary source) to strengthen trust.',
     });
   }
+
+  const antiSlop = auditAntiSlopCopy(content, { title, allowEmDashes: true });
+  checks.push({
+    id: 'antislop_hygiene',
+    label: `Anti-Slop Copy Hygiene (${antiSlop.score}/100)`,
+    passed: antiSlop.p0Count === 0 && antiSlop.warningCount <= 1,
+    severity: 'info',
+    message:
+      antiSlop.violations.length === 0
+        ? 'Clean human-register copy with zero AI-slop clusters or leftover placeholders.'
+        : antiSlop.summary,
+  });
+
+  const citability7 = audit7SignalCitability(content, { title, focusKeyword: primaryKw, authorName });
+  const danglingCount = citability7.signals.selfContainment.danglingPassagesCount;
+  checks.push({
+    id: 'passage_self_containment',
+    label: `Passage Self-Containment (${citability7.signals.selfContainment.score}/25)`,
+    passed: danglingCount === 0,
+    severity: 'info',
+    message:
+      danglingCount === 0
+        ? 'Passages start with explicit noun phrases suitable for standalone RAG chunk retrieval.'
+        : `${danglingCount} passage(s) open with a dangling pronoun ("This...", "It..."). Name the subject explicitly.`,
+  });
 
   return checks;
 }

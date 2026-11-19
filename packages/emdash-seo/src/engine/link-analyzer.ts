@@ -72,7 +72,6 @@ export function findInternalLinkOpportunities(
   const opportunities: LinkOpportunity[] = [];
   const cleanContent = content.replace(/<[^>]*>?/gm, ' ');
 
-  // Targets already linked in the body are not opportunities.
   const linked = new Set<string>();
   const collectHref = (raw: string): void => {
     let href = raw.trim().split('#')[0].split('?')[0].trim();
@@ -95,7 +94,6 @@ export function findInternalLinkOpportunities(
     if (candidate.id === currentEntryId) continue;
     if (linked.has(candidate.slug.replace(/^\/+|\/+$/g, '').toLowerCase())) continue;
 
-    // Check title and focus keywords
     const searchTerms = [candidate.title, ...(candidate.focusKeywords || [])].filter(Boolean);
 
     for (const term of searchTerms) {
@@ -114,7 +112,7 @@ export function findInternalLinkOpportunities(
           matchedKeyword: trimmed,
           snippet: match[1].trim(),
         });
-        break; // One opportunity per candidate is sufficient
+        break;
       }
     }
   }
@@ -138,4 +136,84 @@ export function detectOrphanPages(
   }
 
   return allEntries.filter((entry) => (inboundCount.get(entry.id) || 0) === 0);
+}
+
+export interface LinkQualityAuditResult {
+  totalLinks: number;
+  internalLinks: number;
+  externalLinks: number;
+  genericAnchors: Array<{ href: string; anchorText: string }>;
+  affiliateMissingSponsoredRel: string[];
+  blankTargetMissingNoopener: string[];
+}
+
+const GENERIC_LINK_ANCHORS = new Set([
+  'click here',
+  'read more',
+  'learn more',
+  'here',
+  'this link',
+  'more info',
+  'link',
+]);
+
+const AFFILIATE_URL_HINTS = /(?:[?&](?:ref|aff|affiliate|tag|partner)=|amzn\.to\/|shareasale\.com|impact\.com)/i;
+
+/**
+ * Best-of-WordPress Link Quality Auditor:
+ * Flags generic non-descriptive anchors, affiliate URLs missing rel="sponsored",
+ * and target="_blank" external links missing rel="noopener".
+ */
+export function auditLinkAnchorQuality(content: string, siteOrigin: string): LinkQualityAuditResult {
+  const genericAnchors: Array<{ href: string; anchorText: string }> = [];
+  const affiliateMissingSponsoredRel: string[] = [];
+  const blankTargetMissingNoopener: string[] = [];
+  let internalLinks = 0;
+  let externalLinks = 0;
+
+  const tagRegex = /<a\s+([^>]*?)>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = tagRegex.exec(content || '')) !== null) {
+    const attrs = m[1] || '';
+    const hrefMatch = /href=["']([^"']+)["']/i.exec(attrs);
+    if (!hrefMatch?.[1]) continue;
+    const href = hrefMatch[1].trim();
+    if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) continue;
+
+    const anchorText = (m[2] || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (anchorText && GENERIC_LINK_ANCHORS.has(anchorText.toLowerCase())) {
+      genericAnchors.push({ href, anchorText });
+    }
+
+    let isExternal = false;
+    if (/^https?:\/\//i.test(href)) {
+      try {
+        isExternal = new URL(href).origin !== new URL(siteOrigin).origin;
+      } catch {
+        isExternal = true;
+      }
+    }
+    if (isExternal) externalLinks++;
+    else internalLinks++;
+
+    const relMatch = /rel=["']([^"']*)["']/i.exec(attrs);
+    const relTokens = new Set((relMatch?.[1] || '').toLowerCase().split(/\s+/).filter(Boolean));
+    const hasBlankTarget = /target=["']_blank["']/i.test(attrs);
+
+    if (isExternal && AFFILIATE_URL_HINTS.test(href) && !relTokens.has('sponsored') && !relTokens.has('nofollow')) {
+      affiliateMissingSponsoredRel.push(href);
+    }
+    if (isExternal && hasBlankTarget && !relTokens.has('noopener')) {
+      blankTargetMissingNoopener.push(href);
+    }
+  }
+
+  return {
+    totalLinks: internalLinks + externalLinks,
+    internalLinks,
+    externalLinks,
+    genericAnchors,
+    affiliateMissingSponsoredRel,
+    blankTargetMissingNoopener,
+  };
 }
