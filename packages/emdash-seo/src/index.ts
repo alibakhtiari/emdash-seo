@@ -2,19 +2,42 @@ import { DEFAULT_OPTIONS, DEFAULT_LOCAL_BUSINESS, resolveSeoVariables } from './
 import type { SeoPluginOptions, FaqItem } from './types.js';
 import { renderSitemap } from './routes/sitemap.js';
 import { renderRobots } from './routes/robots.js';
-import { renderLlmsTxt, renderLlmsFullTxt } from './routes/llms-txt.js';
+import { renderLlmsTxt, renderLlmsFullTxt, buildLlmsTxt, generateLlmsTxtBody } from './routes/llms-txt.js';
 import { renderSchemaMap, listPublishedSchemaUrls } from './routes/schema-map.js';
 import { handleFuzzyRedirects } from './routes/api-fuzzy-redirects.js';
 import { analyzeContent } from './engine/content-analyzer.js';
 import { buildConnectedSchemaGraph } from './engine/schema-builder.js';
-import { extractLinksFromContent, findInternalLinkOpportunities, detectOrphanPages } from './engine/link-analyzer.js';
-import { parseRankMathMeta, parseRankMathTitlesOptions, convertRankMathVariables, extractFaqsFromContent, detectRankMathToc, stripRankMathTocBlock } from './importers/rankmath-importer.js';
+import {
+  extractLinksFromContent,
+  findInternalLinkOpportunities,
+  detectOrphanPages,
+  auditLinkAnchorQuality,
+  type LinkQualityAuditResult,
+} from './engine/link-analyzer.js';
+import {
+  parseRankMathMeta,
+  parseRankMathTitlesOptions,
+  parseRankMathGeneralOptions,
+  convertRankMathVariables,
+  extractFaqsFromContent,
+  detectRankMathToc,
+  stripRankMathTocBlock,
+} from './importers/rankmath-importer.js';
 import { parseYoastMeta } from './importers/yoast-importer.js';
 import { parseAioseoMeta } from './importers/aioseo-importer.js';
 import { parseSeopressMeta } from './importers/seopress-importer.js';
+import { parseTsfMeta } from './importers/tsf-importer.js';
 import { parseSeoCsv, type SeoCsvRow } from './importers/csv-importer.js';
 import { matchRedirect, createRedirectResponse } from './routes/redirects.js';
-import { generateAutoBreadcrumbs, type BreadcrumbItem } from './engine/breadcrumbs.js';
+import {
+  generateAutoBreadcrumbs,
+  shouldSkipSegment,
+  formatSlugToLabel,
+  type BreadcrumbItem,
+  type BreadcrumbRule,
+  type BreadcrumbRuleCrumb,
+  type BreadcrumbOptions,
+} from './engine/breadcrumbs.js';
 import { extractTableOfContents, slugifyHeading, type TocItem } from './engine/toc-extractor.js';
 import {
   scoreSlugMatch,
@@ -33,6 +56,7 @@ import {
   submitToIndexNow,
   validateIndexNowKey,
   generateIndexNowKey,
+  getIndexNowKeyFileContent,
 } from './engine/indexnow.js';
 import { buildAlternateLinks, normalizeBcp47, type HreflangEntry, type AlternateLink } from './engine/hreflang.js';
 import {
@@ -50,15 +74,6 @@ import {
 } from './engine/head-compiler.js';
 import { handlePageMetadata } from './engine/metadata-handler.js';
 import { buildPageUrl, type BuildPageUrlInput } from './engine/urls.js';
-import { getIndexNowKeyFileContent } from './engine/indexnow.js';
-import { buildLlmsTxt, generateLlmsTxtBody } from './routes/llms-txt.js';
-import {
-  shouldSkipSegment,
-  formatSlugToLabel,
-  type BreadcrumbRule,
-  type BreadcrumbRuleCrumb,
-  type BreadcrumbOptions,
-} from './engine/breadcrumbs.js';
 import {
   extractTopicalNgrams,
   calculateBm25Salience,
@@ -71,10 +86,7 @@ import {
   ENGLISH_STOPWORDS,
   TOPIC_ENTITY_CLUSTERS,
 } from './engine/semantic-analyzer.js';
-import {
-  handlePluginUninstall,
-  type UninstallResult,
-} from './engine/uninstaller.js';
+import { handlePluginUninstall, type UninstallResult } from './engine/uninstaller.js';
 import {
   handleSeoMetaGet,
   handleSeoMetaPut,
@@ -105,10 +117,7 @@ import {
   COMPLEX_WORD_ALTERNATIVES,
   IRREGULAR_PAST_PARTICIPLES,
 } from './engine/readability-auditor.js';
-import {
-  auditImageAlts,
-  type AltAuditorOptions,
-} from './engine/alt-auditor.js';
+import { auditImageAlts, type AltAuditorOptions } from './engine/alt-auditor.js';
 import {
   auditGeoAeo,
   extractAutoFaqs,
@@ -119,18 +128,16 @@ import {
 import {
   buildAuthorNode,
   buildHowToNode,
+  buildMerchantOffer,
   inferSchemaType,
 } from './engine/schema-nodes.js';
-import {
-  SerpPreviewPage,
-  LiveSentenceHighlighter,
-  ImageAltAuditorWidget,
-} from './admin-preview.js';
+import { SerpPreviewPage, LiveSentenceHighlighter, ImageAltAuditorWidget } from './admin-preview.js';
 import {
   ContentEditorSeoPanel,
   contentEditorPanels,
   FocusKeywordFieldWidget,
   SeoSuiteFieldWidget,
+  BlogGeoStudioTab,
   fields,
 } from './admin.js';
 import { updateAltInContent } from './components/ImageAltAuditorWidget.js';
@@ -141,15 +148,6 @@ import {
 } from './components/LiveSentenceHighlighter.js';
 import { defineHook } from './hooks/define-hook.js';
 import { runSeoDigest, ensureSeoSchedules, DIGEST_TASK_WEEKLY, FANOUT_TASK_DAILY } from './engine/digest.js';
-
-async function handleSeoCron(event: any, ctx: any, options: SeoPluginOptions): Promise<void> {
-  const name = event?.name || event?.task || '';
-  if (name === DIGEST_TASK_WEEKLY) {
-    await runSeoDigest(ctx, options);
-  } else if (name === FANOUT_TASK_DAILY) {
-    await handleIndexNowFanout(ctx, options);
-  }
-}
 import {
   handleContentBeforeSave,
   handleContentAfterPublish,
@@ -159,7 +157,21 @@ import {
 } from './hooks/content-hooks.js';
 import { createPluginRoutes } from './routes/plugin-routes.js';
 
+async function handleSeoCron(event: any, ctx: any, options: SeoPluginOptions): Promise<void> {
+  const name = event?.name || event?.task || '';
+  if (name === DIGEST_TASK_WEEKLY) {
+    await runSeoDigest(ctx, options);
+  } else if (name === FANOUT_TASK_DAILY) {
+    await handleIndexNowFanout(ctx, options);
+  }
+}
+
 export * from './types.js';
+export * from './engine/antislop-linter.js';
+export * from './engine/blog-skill-engine.js';
+export * from './engine/seo-geo-skill.js';
+export * from './routes/agentic-endpoints.js';
+
 export {
   LiveSentenceHighlighter,
   ImageAltAuditorWidget,
@@ -180,14 +192,17 @@ export {
   scorePassages,
   buildAuthorNode,
   buildHowToNode,
+  buildMerchantOffer,
   inferSchemaType,
   analyzeContent,
   buildConnectedSchemaGraph,
   extractLinksFromContent,
   findInternalLinkOpportunities,
   detectOrphanPages,
+  auditLinkAnchorQuality,
   parseRankMathMeta,
   parseRankMathTitlesOptions,
+  parseRankMathGeneralOptions,
   convertRankMathVariables,
   extractFaqsFromContent,
   detectRankMathToc,
@@ -195,6 +210,7 @@ export {
   parseYoastMeta,
   parseAioseoMeta,
   parseSeopressMeta,
+  parseTsfMeta,
   parseSeoCsv,
   matchRedirect,
   createRedirectResponse,
@@ -274,6 +290,7 @@ export {
   contentEditorPanels,
   FocusKeywordFieldWidget,
   SeoSuiteFieldWidget,
+  BlogGeoStudioTab,
   fields,
   DEFAULT_OPTIONS,
   DEFAULT_LOCAL_BUSINESS,
@@ -299,25 +316,25 @@ export type {
   UninstallResult,
   AltAuditorOptions,
   SeoCsvRow,
+  LinkQualityAuditResult,
 };
 
-/**
- * Minimal role guard for SEO management routes.
- * Hosts map the `seo:manage` route permission to this check.
- * Prefer requireSeoCap(ctx) from engine/auth.ts inside handlers (second layer).
- */
 export function hasSeoCap(role?: string | null): boolean {
   return role === 'admin' || role === 'editor';
 }
 
-export { requireSeoCap, requireSeoCapFor, hasSeoRole, canManageModule, ROLE_CAPS_KEY, type SeoManageModule, type RoleCapsMap } from './engine/auth.js';
+export {
+  requireSeoCap,
+  requireSeoCapFor,
+  hasSeoRole,
+  canManageModule,
+  ROLE_CAPS_KEY,
+  type SeoManageModule,
+  type RoleCapsMap,
+} from './engine/auth.js';
 
 export const SEO_MANAGE_PERMISSION = 'seo:manage';
 
-/**
- * Native plugin runtime instantiator
- * Called at runtime by EmDash virtual module generator
- */
 export function createPlugin(userOptions: Partial<SeoPluginOptions> = {}) {
   const options: SeoPluginOptions = { ...DEFAULT_OPTIONS, ...userOptions };
   const modIndexNow = options.modules?.indexNow ?? options.enableIndexNow ?? false;
@@ -329,14 +346,12 @@ export function createPlugin(userOptions: Partial<SeoPluginOptions> = {}) {
 
   return {
     id: 'emdash-seo',
-    version: '1.2.0',
+    version: '1.5.0',
     capabilities: ['content:read', 'content:write', 'page:inject', 'network:fetch', 'email:send'],
     allowedHosts: ['api.indexnow.org'],
     storage: {},
     admin: {
-      pages: [
-        { path: '/settings', label: 'WebABC SEO', icon: 'globe' },
-      ],
+      pages: [{ path: '/settings', label: 'WebABC SEO', icon: 'globe' }],
     },
     hooks: {
       'page:metadata': defineHook(
@@ -380,23 +395,17 @@ export function createPlugin(userOptions: Partial<SeoPluginOptions> = {}) {
   };
 }
 
-/**
- * EmDash Plugin Descriptor Factory
- * Returned in astro.config.mjs emdash({ plugins: [seoPlugin(...)] })
- */
 export function seoPlugin(userOptions: Partial<SeoPluginOptions> = {}) {
   const options: SeoPluginOptions = { ...DEFAULT_OPTIONS, ...userOptions };
 
   return {
     id: 'emdash-seo',
-    version: '1.2.0',
+    version: '1.5.0',
     entrypoint: '@emdash/plugin-seo',
     format: 'native' as const,
     capabilities: ['content:read', 'content:write', 'page:inject', 'network:fetch', 'email:send'],
     adminEntry: new URL('./admin.tsx', import.meta.url).pathname,
-    adminPages: [
-      { path: '/settings', label: 'WebABC SEO', icon: 'globe' },
-    ],
+    adminPages: [{ path: '/settings', label: 'WebABC SEO', icon: 'globe' }],
     storage: {},
     options,
   };
@@ -406,4 +415,3 @@ export const webabcSeoPlugin = seoPlugin;
 export const webabcPlugin = seoPlugin;
 
 export default seoPlugin;
-

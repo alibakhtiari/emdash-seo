@@ -1,16 +1,13 @@
-# WebABC SEO (`@emdash/plugin-seo`) — Remaining Tasks
+# WebABC SEO (`@emdash/plugin-seo`) — Task Tracker (v1.5.0)
 
-Date: 2026-10-09. Health: 219/219 vitest (20 files), `astro check` 0 errors,
-`eslint` 0 errors, `astro build` clean, max src file 499 lines, `dependencies: {}`.
+Date: 2026-11-18. Health: 237/237 vitest (21 files), `astro check` 0 errors,
+`tsc --noEmit` 0 errors, `eslint` 0 errors, `astro build` clean, max src file
+499 lines, zero decorative emojis, `dependencies: {}`.
 
-Prior work (P0/P1/P2, all landed and tested) was removed from this file to keep
-it actionable. `git log --oneline` is the record of what shipped: per-type
-title templates, 32-check analyzer, 17-type connected `@graph`, content-driven
-sitemaps (index/news/video/image/xhtml) + XSL, settings-driven robots (13 AI
-bots), host-write-through redirects, KV protocol cache, IndexNow lifecycle +
-key-file + fan-out route, passage citability → `llms-full`, Answers API,
-speakable/FAQ loop, 4-engine WP import + CSV, bulk editor, enforced role
-matrix, settings export/import, honest audits, E-E-A-T/GEO scoring.
+Workspace upgraded to latest releases: `emdash@1.5.0`, `@emdash-cms/cloudflare@1.5.0`,
+`astro@7.4.12`, `@astrojs/cloudflare@14.4.8`, `@astrojs/react@7.1.9`, `react@19.3.1`,
+`vitest@5.1.0`, `wrangler@4.163.0`, `eslint@10.15.0`, `typescript-eslint@8.73.0`,
+`@cloudflare/workers-types@5.20261117.1`, Workers `compatibility_date: "2026-11-16"`.
 
 Constraints (every task): files in `packages/emdash-seo/src/` stay <= 500 lines,
 zero emojis (SVG icons in `admin/icons.tsx` only), zero runtime deps, Cloudflare
@@ -20,55 +17,52 @@ contract (`format: "native"` in `packages/emdash-seo/src/index.ts`), single
 
 Verify per task: `pnpm vitest run`, `pnpm run typecheck`, `pnpm run lint`.
 
+## Shipped in v1.5.0 (2026-11-18)
+
+- [x] Embedded Blog Content Engine (`engine/blog-skill-engine.ts`, `engine/blog-templates.ts`):
+  12 intent-matched templates, CITE brief generator, 5-Gate 100-Point Blog Delivery Rubric
+  (`>= 90` publish gate), Hub-and-Spoke topic cluster link auditor, and Content Decay scanner.
+- [x] Embedded SEO/GEO & Agentic Audit Skill (`engine/seo-geo-skill.ts`):
+  7-signal AI citability (134-167w self-contained RAG passage window + dangling pronoun guard),
+  6-pillar weighted Composite SEO/GEO score, 5-platform AI readiness, and CITE question scorer.
+- [x] Embedded Anti-Slop Copywriting Linter (`engine/antislop-linter.ts`):
+  Deterministic `R-02`, `R-15`, `R-16`, `R-17`, `R-36`, `R-38` copy hygiene rules integrated into
+  analyzer (`extended-checks.ts`), Blog Studio (`BlogGeoStudioTab.tsx`), and REST API v1.
+- [x] Entity->schema output: ECI `detected` entities + topical bigrams emitted as `mentions`
+  (`Thing` nodes, cap 5) on `WebPage` and `Article`, plus `wordCount`, ISO 8601 `timeRequired`,
+  and outbound `citation` URLs.
+- [x] Product commerce & app/dataset schema depth: `mpn`, `priceValidUntil`, `itemCondition`,
+  `OfferShippingDetails`, `MerchantReturnPolicy`, `SoftwareApplication`, `WebApplication`, `Dataset`,
+  and strict FAQ/rating parity validation.
+- [x] 5-Engine WP Migration & Settings-Template Import: added The SEO Framework (`parseTsfMeta`)
+  and Rank Math general/robots/verification mapper (`parseRankMathGeneralOptions`).
+- [x] Agentic Web & Dynamic OG Card Routes (`routes/agentic-endpoints.ts`):
+  `/.well-known/mcp.json`, `/_emdash/api/seo/v1/agent-manifest`, `/_emdash/api/seo/v1/markdown`,
+  `/_emdash/api/seo/v1/skills`, `/_emdash/api/seo/v1/blog/*`, `/_emdash/api/seo/v1/geo/audit`,
+  `/_emdash/api/seo/v1/clusters/audit`, and 1200x630 `/_emdash/api/seo/v1/og-card.svg`.
+- [x] Training/search crawler split + 2026 grounding bots (`Amzn-SearchBot`,
+  `Google-CloudVertexBot`, `MistralAI-User`) + `Allow: /.well-known/mcp.json` (`routes/robots.ts`).
+- [x] GEO research checks (`content_freshness`, `stat_attribution`, `eeat_citations`,
+  `antislop_hygiene`, `passage_self_containment`) & Link Anchor/Rel Quality Auditor (`auditLinkAnchorQuality`).
+- [x] Multi-location entities (`locations[]` -> `LocalBusiness` branch nodes, cap 5).
+
 ## Remaining — actionable (ranked)
 
 - [ ] Score history/trends: persist capped audit snapshots (e.g. last 30, KV list)
   and render a trend sparkline/table in the Audit hub tab. Today only latest is
   kept (`routes/api-v1/state.ts`, `admin/settings/HubDataTabs.tsx`).
-- [ ] Entity→schema output: emit ECI `detected` entities as `mentions` (Thing
-  nodes, cap 5) and point page `about` at the top entity instead of always the
-  publisher org (verified gap 2026-10-09: signal computed then discarded;
-  `engine/schema-builder.ts`, keywords already flow in).
-- [ ] Speakable template contract: default selectors match no theme DOM
-  (verified: only admin/docs/tests reference them). Ship documented classes in
-  layouts (or drop defaults) so emitted `cssSelector` resolves; fall back to
-  `speakableText` excerpt when selectors are absent.
-- [ ] Training/search crawler split: per-group robots policies (allow
-  `OAI-SearchBot`/`Claude-SearchBot` for citations, deny `Google-Extended`/
-  `CCBot`/`anthropic-ai` for training) replacing the single `blockAiBots`
-  boolean (`routes/robots.ts`).
-- [ ] GEO research trio: freshness check (`dateModified` age),
-  statistic-attribution check ("According to…" sourcing), semantic-slug check
-  (slug mirrors focus keyword terms).
-- [ ] Product commerce depth: dedicated `sku`, `gtin`, `brand`, `price`,
-  `availability`, `shipping` fields flowing into the Product emitter instead of
-  `schemaOverrides` passthrough only (`types.ts`, `engine/schema-builder.ts`,
-  editor widget).
+- [ ] Speakable template contract: verify theme templates expose `.post-lead` and
+  `.aeo-summary` across custom collection layouts.
 - [x] Email reports (`engine/digest.ts` + `plugin:activate` scheduling + `cron`
   dispatch): weekly audit digest with score deltas, opt-in via `digest_enabled`/
   `digest_email` settings, honest skip reasons, `email:send` capability declared.
-  Webhooks not shipped: outbound fetch is allowlist-bound (`allowedHosts`),
-  which cannot cover user URLs — recorded, not silently half-built.
 - [x] RSS footer / attachment redirect: verified host-side (`src/pages/rss.xml.ts`
   renders the feed; attachment routing has no plugin request hook) — correctly
   out of plugin scope, not built.
 - [x] HowTo/FAQ rich-result copy: corrected to "schema markup and AI answers"
   (general sites are ineligible for FAQ rich results since 2023).
-- [ ] Multi-location entities: `locations[]` on the business profile emitting
-  one node per branch (LocalBusiness + department/subOrganization links).
-- [ ] Generative Content-AI suggestions: rewrite/title FAQ copy via
-  `pickDirectAnswer`-style injection is done for ranking; full generative
-  rewrite suggestions still need a host-provided model call — open, small
-  (follow the `ctx.embedTexts` injection pattern).
-- [ ] Outbound-authority citation heuristic: reward links to authoritative
-  domains in E-E-A-T scoring (today only counts exist via `external_links`).
-- [ ] Settings-template import: map RankMath `rank-math-options-titles` /
-  robots rules into plugin options during migration (`importers/*`).
-- [ ] HowTo/FAQ rich-result copy: review admin guidance strings against
-  current Google documentation (flagged 2026-10-09, unverified wording).
-- [ ] RSS footer/header link attribution (minor).
-- [ ] Attachment-URL redirect handling (minor; likely host-adjacent — verify
-  before building).
+- [ ] Generative Content-AI suggestions: host-provided LLM rewrite hook following
+  the `ctx.embedTexts` injection pattern.
 
 ## Remaining — blocked (do not build until unblocked)
 

@@ -1,7 +1,7 @@
 {
   "name": "@emdash/plugin-seo",
-  "version": "1.1.0",
-  "description": "WebABC SEO: Comprehensive Search, Generative AI (GEO) & Answer Engine (AEO) Optimization Suite for EmDash CMS & Astro.",
+  "version": "1.5.0",
+  "description": "WebABC SEO: Comprehensive Search, Generative AI (GEO), Answer Engine (AEO) & Blog Content Optimization Suite for EmDash CMS & Astro.",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -75,6 +75,26 @@
       "types": "./src/routes/api-v1.ts",
       "import": "./src/routes/api-v1.ts",
       "default": "./src/routes/api-v1.ts"
+    },
+    "./blog-skill": {
+      "types": "./src/engine/blog-skill-engine.ts",
+      "import": "./src/engine/blog-skill-engine.ts",
+      "default": "./src/engine/blog-skill-engine.ts"
+    },
+    "./geo-skill": {
+      "types": "./src/engine/seo-geo-skill.ts",
+      "import": "./src/engine/seo-geo-skill.ts",
+      "default": "./src/engine/seo-geo-skill.ts"
+    },
+    "./antislop": {
+      "types": "./src/engine/antislop-linter.ts",
+      "import": "./src/engine/antislop-linter.ts",
+      "default": "./src/engine/antislop-linter.ts"
+    },
+    "./agentic": {
+      "types": "./src/routes/agentic-endpoints.ts",
+      "import": "./src/routes/agentic-endpoints.ts",
+      "default": "./src/routes/agentic-endpoints.ts"
     },
     "./components/Breadcrumbs": {
       "types": "./src/components/Breadcrumbs.astro",
