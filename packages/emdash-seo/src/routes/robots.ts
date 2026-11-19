@@ -9,6 +9,9 @@ const AI_SEARCH_BOTS = [
   'Claude-User',
   'PerplexityBot',
   'Perplexity-User',
+  'Amzn-SearchBot',
+  'Google-CloudVertexBot',
+  'MistralAI-User',
   'DuckAssistBot',
   'YouBot',
   'Applebot-Extended',
@@ -113,7 +116,7 @@ export function buildRobotsTxt(options: SeoPluginOptions, knobs: RobotsKnobs = {
     for (const bot of bots) {
       lines.push(`User-agent: ${bot}`);
       lines.push(blocked ? 'Disallow: /' : 'Allow: /');
-      lines.push('Allow: /llms.txt', 'Allow: /llms-full.txt');
+      lines.push('Allow: /llms.txt', 'Allow: /llms-full.txt', 'Allow: /.well-known/mcp.json');
     }
   };
   emitGroup(AI_SEARCH_BOTS, searchBlocked);

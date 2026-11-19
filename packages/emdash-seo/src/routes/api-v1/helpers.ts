@@ -138,7 +138,7 @@ export function extractEntities(
 
   const headingMatches = contentHtml.match(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/gi) || [];
   const headingText = headingMatches
-    .map((h) => h.replace(/<[^>]*>?/gm, '').toLowerCase().trim())
+    .map((h: string) => h.replace(/<[^>]*>?/gm, '').toLowerCase().trim())
     .join(' ');
 
   const tagMatches = contentHtml.match(/<(strong|b|em|h[2-4])[^>]*>([\s\S]*?)<\/\1>/gi) || [];

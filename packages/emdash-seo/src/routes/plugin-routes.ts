@@ -14,6 +14,16 @@ import {
   handleV1Redirects,
   handleV1404s,
 } from './api-v1.js';
+import {
+  handleMarkdownRepresentation,
+  handleAgentManifest,
+  handleEmbeddedSkillsManifest,
+  handleBlogSkillAudit,
+  handleBlogBriefGenerate,
+  handleCompositeGeoAudit,
+  handleClustersAndDecayAudit,
+  handleDynamicOgCardSvg,
+} from './agentic-endpoints.js';
 import { handleLinkOpportunities } from './api-v1/links.js';
 import { handleSeoMetaGet, handleSeoMetaPut, handleSeoMetaPatch } from './api-v1/meta.js';
 import { requireSeoCapFor } from '../engine/auth.js';
@@ -27,7 +37,6 @@ import {
 } from '../engine/indexnow.js';
 
 export function createPluginRoutes(options: SeoPluginOptions): Record<string, any> {
-  // Modular feature flags with backward-compatible fallback to legacy enable* flags
   const modSitemaps = options.modules?.sitemaps ?? options.enableSitemap ?? true;
   const modRobots = options.modules?.robots ?? options.enableRobots ?? true;
   const modRedirects = options.modules?.redirects ?? options.enableRedirects ?? true;
@@ -36,6 +45,10 @@ export function createPluginRoutes(options: SeoPluginOptions): Record<string, an
   const modIndexNow = options.modules?.indexNow ?? options.enableIndexNow ?? false;
   const modAuditApi = options.modules?.auditApi ?? true;
   const modFuzzy = options.modules?.fuzzyRedirects ?? true;
+  const modAgentManifest = options.modules?.agentManifest ?? options.enableAgentManifest ?? true;
+  const modMarkdown = options.modules?.markdownEndpoint ?? options.enableMarkdownEndpoint ?? true;
+  const modSkillsApi = options.modules?.embeddedSkillsApi ?? true;
+  const modDynamicOg = options.modules?.dynamicOgCard ?? true;
 
   const routes: Record<string, any> = {};
 
@@ -78,6 +91,28 @@ export function createPluginRoutes(options: SeoPluginOptions): Record<string, an
       const body = await generateLlmsTxtBody(ctx, options);
       return { enabled: true, body };
     }, { public: true });
+  }
+
+  if (modAgentManifest) {
+    registerRoute('.well-known/mcp.json', async (ctx: any) => handleAgentManifest(ctx, options), { public: true });
+    registerRoute('_emdash/api/seo/v1/agent-manifest', async (ctx: any) => handleAgentManifest(ctx, options), { public: true });
+  }
+
+  if (modMarkdown) {
+    registerRoute('_emdash/api/seo/v1/markdown', async (ctx: any) => handleMarkdownRepresentation(ctx, options), { public: true });
+    registerRoute('llms-entry.md', async (ctx: any) => handleMarkdownRepresentation(ctx, options), { public: true });
+  }
+
+  if (modDynamicOg) {
+    registerRoute('_emdash/api/seo/v1/og-card.svg', async (ctx: any) => handleDynamicOgCardSvg(ctx, options), { public: true });
+  }
+
+  if (modSkillsApi) {
+    registerRoute('_emdash/api/seo/v1/skills', async (ctx: any) => handleEmbeddedSkillsManifest(ctx, options), { public: true });
+    registerRoute('_emdash/api/seo/v1/blog/audit', async (ctx: any) => handleBlogSkillAudit(ctx, options));
+    registerRoute('_emdash/api/seo/v1/blog/brief', async (ctx: any) => handleBlogBriefGenerate(ctx, options));
+    registerRoute('_emdash/api/seo/v1/geo/audit', async (ctx: any) => handleCompositeGeoAudit(ctx, options));
+    registerRoute('_emdash/api/seo/v1/clusters/audit', async (ctx: any) => handleClustersAndDecayAudit(ctx, options));
   }
 
   if (modSchemaMap) {
@@ -125,7 +160,6 @@ export function createPluginRoutes(options: SeoPluginOptions): Record<string, an
       const key = await getOrCreateIndexNowKey(ctx?.kv, options.indexnowKey);
       return { key, keyFile: getIndexNowKeyFileContent(key) };
     }, { public: true });
-    // Spec key-file route (public by design: Bing/Yandex must fetch it).
     registerRoute('_emdash/api/seo/indexnow/key.txt', async (ctx: any) => {
       const key = await getOrCreateIndexNowKey(ctx?.kv, options.indexnowKey);
       return renderIndexNowKeyFile(key);
@@ -139,7 +173,6 @@ export function createPluginRoutes(options: SeoPluginOptions): Record<string, an
     registerRoute('_emdash/api/seo/v1/audit/latest', async (ctx: any) => handleV1AuditLatest(ctx, options));
   }
 
-  // Unified Typed REST API v1 routes
   registerRoute('_emdash/api/seo/v1/analyze', async (ctx: any) => handleStatelessAnalyze(ctx, options));
   registerRoute('_emdash/api/seo/v1/answers', async (ctx: any) => handleSeoAnswers(ctx, options), { public: true });
   registerRoute('_emdash/api/seo/v1/links/opportunities', async (ctx: any) => handleLinkOpportunities(ctx, options));
@@ -155,7 +188,6 @@ export function createPluginRoutes(options: SeoPluginOptions): Record<string, an
     registerRoute('_emdash/api/seo/v1/404s', async (ctx: any) => handleV1404s(ctx, options));
   }
 
-  // Native EmDash Plugin Settings Routes
   registerRoute('settings', async (ctx: any) => {
     const settings: Record<string, string> = {};
     try {
@@ -227,7 +259,7 @@ export function createPluginRoutes(options: SeoPluginOptions): Record<string, an
         }
       }
     } catch {
-      // Fallback: options snapshot only
+      // Fallback
     }
     return { version: 1, exportedAt: new Date().toISOString(), settings, options: publicOptions };
   });
