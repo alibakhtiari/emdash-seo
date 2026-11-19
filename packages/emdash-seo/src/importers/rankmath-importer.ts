@@ -134,6 +134,44 @@ export function parseRankMathTitlesOptions(
 }
 
 /**
+ * Maps Rank Math `rank-math-options-general` and `rank-math-options-titles`
+ * onto SeoPluginOptions (separator, archiveNoindex, verification codes, breadcrumbs).
+ */
+export function parseRankMathGeneralOptions(
+  general: Record<string, any> = {},
+  titles: Record<string, any> = {}
+): {
+  defaultSeparator?: string;
+  archiveNoindex: Record<string, boolean>;
+  verification: Record<string, string>;
+} {
+  const hasNoIndex = (val: unknown): boolean => {
+    if (Array.isArray(val)) return val.includes('noindex');
+    if (typeof val === 'string') return val.includes('noindex');
+    return false;
+  };
+  const archiveNoindex: Record<string, boolean> = {};
+  if (titles.author_archive_robots !== undefined) archiveNoindex.author = hasNoIndex(titles.author_archive_robots);
+  if (titles.date_archive_robots !== undefined) archiveNoindex.date = hasNoIndex(titles.date_archive_robots);
+  if (titles.tax_category_robots !== undefined) archiveNoindex.category = hasNoIndex(titles.tax_category_robots);
+  if (titles.tax_post_tag_robots !== undefined) archiveNoindex.tag = hasNoIndex(titles.tax_post_tag_robots);
+  if (titles.noindex_search !== undefined) archiveNoindex.search = titles.noindex_search === 'on' || titles.noindex_search === true;
+
+  const verification: Record<string, string> = {};
+  if (general.google_verify) verification.google = String(general.google_verify).trim();
+  if (general.bing_verify) verification.bing = String(general.bing_verify).trim();
+  if (general.yandex_verify) verification.yandex = String(general.yandex_verify).trim();
+  if (general.pinterest_verify) verification.pinterest = String(general.pinterest_verify).trim();
+
+  const rawSep = typeof titles.title_separator === 'string' ? titles.title_separator.trim() : '';
+  return {
+    ...(rawSep ? { defaultSeparator: ` ${rawSep} ` } : {}),
+    archiveNoindex,
+    verification,
+  };
+}
+
+/**
  * Extracts FAQ questions and answers from Rank Math FAQ blocks and Kadence accordions
  */
 export function extractFaqsFromContent(content: string): FaqItem[] {
