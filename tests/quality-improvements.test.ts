@@ -196,5 +196,12 @@ describe('Quality Improvements & Edge Reliability', () => {
       const code = await runCli(['node', 'seo-cli.js', 'prune', '--days=30']);
       expect(code).toBe(0);
     });
+
+    it('executes embedded blog-audit, geo-audit, brief, and decay CLI commands', async () => {
+      expect(await runCli(['node', 'seo-cli.js', 'brief', '--topic=Edge SEO', '--intent=tutorial'])).toBe(0);
+      expect(await runCli(['node', 'seo-cli.js', 'decay'])).toBe(0);
+      expect(await runCli(['node', 'seo-cli.js', 'blog-audit'])).toBe(0);
+      expect(await runCli(['node', 'seo-cli.js', 'geo-audit'])).toBe(0);
+    });
   });
 });
