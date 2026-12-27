@@ -2,8 +2,11 @@
  * Strict TypeScript types for @emdash/plugin-seo
  */
 
-import type { ProductReturnPolicy, ProductShippingDetails } from './types-page.js';
-export * from './types-page.js';
+import type {
+  ProductReturnPolicy,
+  ProductShippingDetails,
+} from "./types-page.js";
+export * from "./types-page.js";
 
 export interface FaqItem {
   question: string;
@@ -55,9 +58,9 @@ export interface AeoMetrics {
 }
 
 export interface GeoAeoRecommendation {
-  category: 'GEO' | 'AEO';
-  dimension: 'GEO' | 'AEO';
-  type: 'critical' | 'improvement' | 'good';
+  category: "GEO" | "AEO";
+  dimension: "GEO" | "AEO";
+  type: "critical" | "improvement" | "good";
   title: string;
   message: string;
 }
@@ -99,21 +102,51 @@ export interface EntrySeoMetadata {
   maxSnippet?: number | string;
   noImageIndex?: boolean;
   noTranslate?: boolean;
-  maxImagePreview?: 'none' | 'standard' | 'large';
+  maxImagePreview?: "none" | "standard" | "large";
   maxVideoPreview?: number | string;
   indexIfEmbedded?: boolean;
   unavailableAfter?: string;
   ogTitle?: string;
   ogDescription?: string;
   ogImage?: string;
-  ogType?: 'website' | 'article' | 'service' | 'product';
-  twitterCard?: 'summary' | 'summary_large_image';
+  ogType?: "website" | "article" | "service" | "product";
+  twitterCard?: "summary" | "summary_large_image";
   twitterTitle?: string;
   twitterDescription?: string;
   twitterImage?: string;
-  schemaType?: 'CleaningService' | 'LocalBusiness' | 'Service' | 'Article' | 'BlogPosting' | 'TechArticle' | 'NewsArticle' | 'FAQPage' | 'HowTo' | 'AboutPage' | 'ContactPage' | 'ProfilePage' | 'Product' | 'SoftwareApplication' | 'WebApplication' | 'Dataset' | 'Review' | 'Event' | 'Recipe' | 'VideoObject' | 'Course' | 'JobPosting' | 'CollectionPage' | 'SearchResultsPage' | 'MedicalWebPage' | 'None' | (string & {});
+  schemaType?:
+    | "CleaningService"
+    | "LocalBusiness"
+    | "Service"
+    | "Article"
+    | "BlogPosting"
+    | "TechArticle"
+    | "NewsArticle"
+    | "FAQPage"
+    | "HowTo"
+    | "AboutPage"
+    | "ContactPage"
+    | "ProfilePage"
+    | "Product"
+    | "SoftwareApplication"
+    | "WebApplication"
+    | "Dataset"
+    | "Review"
+    | "Event"
+    | "Recipe"
+    | "VideoObject"
+    | "Course"
+    | "JobPosting"
+    | "CollectionPage"
+    | "SearchResultsPage"
+    | "MedicalWebPage"
+    | "None"
+    | (string & {});
   schemaOverrides?: Record<string, any>;
-  aggregateRating?: { ratingValue: string | number; reviewCount: string | number };
+  aggregateRating?: {
+    ratingValue: string | number;
+    reviewCount: string | number;
+  };
   sku?: string;
   gtin?: string;
   mpn?: string;
@@ -169,7 +202,10 @@ export interface LocalBusinessInfo {
   geoRadiusMeters?: string | number;
   openingHours?: string[];
   sameAs?: string[];
-  aggregateRating?: { ratingValue: string | number; reviewCount: string | number };
+  aggregateRating?: {
+    ratingValue: string | number;
+    reviewCount: string | number;
+  };
   locations?: LocalBusinessBranch[];
 }
 
@@ -207,17 +243,17 @@ export interface SeoPluginModules {
 }
 
 export type SeoTemplateKey =
-  | 'post'
-  | 'page'
-  | 'product'
-  | 'category'
-  | 'tag'
-  | 'authorArchive'
-  | 'dateArchive'
-  | 'archive'
-  | 'search'
-  | '404'
-  | 'paginated';
+  | "post"
+  | "page"
+  | "product"
+  | "category"
+  | "tag"
+  | "authorArchive"
+  | "dateArchive"
+  | "archive"
+  | "search"
+  | "404"
+  | "paginated";
 
 export interface SeoSiteVerification {
   google?: string;
@@ -263,7 +299,7 @@ export interface SeoPluginOptions {
   enableSitemap?: boolean;
   enableRobots?: boolean;
   blockAiBots?: boolean;
-  aiCrawlerPolicy?: 'allow-all' | 'search-only' | 'block-all';
+  aiCrawlerPolicy?: "allow-all" | "search-only" | "block-all";
   enableRedirects?: boolean;
   enableIndexNow?: boolean;
   indexnowKey?: string;
@@ -296,11 +332,11 @@ export interface ContentCheck {
   id: string;
   label: string;
   passed: boolean;
-  severity: 'error' | 'warning' | 'info';
+  severity: "error" | "warning" | "info";
   message: string;
 }
 
-export type SentenceDifficulty = 'normal' | 'hard' | 'very-hard';
+export type SentenceDifficulty = "normal" | "hard" | "very-hard";
 
 export interface SentenceComplexWord {
   word: string;
@@ -362,12 +398,12 @@ export interface DetailedReadabilityReport {
 }
 
 export type AltIssueType =
-  | 'alt_missing'
-  | 'alt_empty'
-  | 'alt_filename'
-  | 'alt_redundant'
-  | 'alt_length'
-  | 'alt_kw_stuffing';
+  | "alt_missing"
+  | "alt_empty"
+  | "alt_filename"
+  | "alt_redundant"
+  | "alt_length"
+  | "alt_kw_stuffing";
 
 export interface ImageAltAuditItem {
   src: string;
@@ -376,7 +412,7 @@ export interface ImageAltAuditItem {
   isDecorative: boolean;
   issues: AltIssueType[];
   suggestions: string[];
-  status: 'good' | 'warning' | 'critical';
+  status: "good" | "warning" | "critical";
 }
 
 export interface AltAuditReport {
@@ -394,7 +430,7 @@ export interface AltAuditReport {
 
 export interface AnalysisReport {
   score: number;
-  grade: 'Good' | 'OK' | 'Needs Improvement';
+  grade: "Good" | "OK" | "Needs Improvement";
   checks: ContentCheck[];
   metrics: {
     wordCount: number;
@@ -436,10 +472,10 @@ export interface RedirectRule {
   from?: string;
   destination?: string;
   to?: string;
-  comparison?: 'exact' | 'prefix' | 'regex';
-  matchType?: 'exact' | 'prefix' | 'regex';
+  comparison?: "exact" | "prefix" | "regex";
+  matchType?: "exact" | "prefix" | "regex";
   statusCode?: 301 | 302 | 307 | 308 | 410 | number;
-  status?: 'active' | 'inactive';
+  status?: "active" | "inactive";
 }
 
 export interface LinkGraphEntry {

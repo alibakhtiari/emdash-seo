@@ -4,32 +4,35 @@
  * Takes a 404 target path and returns ranked candidate URLs scored by similarity.
  */
 
-import type { SeoPluginOptions } from '../types.js';
-import { rankCandidates, type RankedMatch } from '../engine/fuzzy-matcher.js';
-import { listPublishedSchemaUrls } from './schema-map.js';
+import type { SeoPluginOptions } from "../types.js";
+import { rankCandidates, type RankedMatch } from "../engine/fuzzy-matcher.js";
+import { listPublishedSchemaUrls } from "./schema-map.js";
 
-export async function handleFuzzyRedirects(ctx: any, options: SeoPluginOptions): Promise<Response> {
+export async function handleFuzzyRedirects(
+  ctx: any,
+  options: SeoPluginOptions,
+): Promise<Response> {
   const req = ctx?.request || ctx?.req;
-  let target = '';
+  let target = "";
   let minScore = 0.45;
   let limit = 5;
 
   if (req) {
     try {
       const url = new URL(req.url);
-      target = url.searchParams.get('target') || '';
-      if (url.searchParams.has('minScore')) {
-        minScore = parseFloat(url.searchParams.get('minScore')!) || minScore;
+      target = url.searchParams.get("target") || "";
+      if (url.searchParams.has("minScore")) {
+        minScore = parseFloat(url.searchParams.get("minScore")!) || minScore;
       }
-      if (url.searchParams.has('limit')) {
-        limit = parseInt(url.searchParams.get('limit')!, 10) || limit;
+      if (url.searchParams.has("limit")) {
+        limit = parseInt(url.searchParams.get("limit")!, 10) || limit;
       }
 
-      if (req.method === 'POST') {
+      if (req.method === "POST") {
         const body = ctx?.input || (await req.json?.().catch(() => ({}))) || {};
         if (body.target) target = body.target;
-        if (typeof body.minScore === 'number') minScore = body.minScore;
-        if (typeof body.limit === 'number') limit = body.limit;
+        if (typeof body.minScore === "number") minScore = body.minScore;
+        if (typeof body.limit === "number") limit = body.limit;
       }
     } catch {
       // Continue with defaults
@@ -38,11 +41,13 @@ export async function handleFuzzyRedirects(ctx: any, options: SeoPluginOptions):
 
   if (!target) {
     return new Response(
-      JSON.stringify({ error: 'Missing target path parameter (e.g. ?target=/blog/old-slug)' }),
+      JSON.stringify({
+        error: "Missing target path parameter (e.g. ?target=/blog/old-slug)",
+      }),
       {
         status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      }
+        headers: { "Content-Type": "application/json" },
+      },
     );
   }
 
@@ -56,7 +61,10 @@ export async function handleFuzzyRedirects(ctx: any, options: SeoPluginOptions):
     }
   });
 
-  const suggestions: RankedMatch[] = rankCandidates(target, candidates, { limit, minScore });
+  const suggestions: RankedMatch[] = rankCandidates(target, candidates, {
+    limit,
+    minScore,
+  });
 
   return new Response(
     JSON.stringify(
@@ -67,13 +75,13 @@ export async function handleFuzzyRedirects(ctx: any, options: SeoPluginOptions):
         suggestions,
       },
       null,
-      2
+      2,
     ),
     {
       status: 200,
       headers: {
-        'Content-Type': 'application/json; charset=utf-8',
+        "Content-Type": "application/json; charset=utf-8",
       },
-    }
+    },
   );
 }

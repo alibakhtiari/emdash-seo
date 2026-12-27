@@ -1,14 +1,14 @@
-import * as React from 'react';
-import type { AltAuditReport } from '../types.js';
-import { auditImageAlts } from '../engine/alt-auditor.js';
+import * as React from "react";
+import type { AltAuditReport } from "../types.js";
+import { auditImageAlts } from "../engine/alt-auditor.js";
 import {
   updateAltInContent,
   getAltStatusBadge,
   getAltProgressColor,
   formatAltIssueLabel,
-} from './alt-auditor-utils.js';
-import { AltAuditorHeader } from './AltAuditorHeader.js';
-import { ImageItemCard } from './ImageItemCard.js';
+} from "./alt-auditor-utils.js";
+import { AltAuditorHeader } from "./AltAuditorHeader.js";
+import { ImageItemCard } from "./ImageItemCard.js";
 
 export {
   updateAltInContent,
@@ -32,14 +32,16 @@ export interface ImageAltAuditorWidgetProps {
  * Interactive Alt Image Auditor Widget component for EmDash Admin / Editor.
  */
 export function ImageAltAuditorWidget({
-  content = '',
+  content = "",
   onContentChange,
   onUpdateAlt,
   targetKeywords = [],
-  className = '',
+  className = "",
   style,
 }: ImageAltAuditorWidgetProps) {
-  const [filter, setFilter] = React.useState<'all' | 'critical' | 'warning' | 'good'>('all');
+  const [filter, setFilter] = React.useState<
+    "all" | "critical" | "warning" | "good"
+  >("all");
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
 
   // Compute Alt Audit Report
@@ -58,7 +60,7 @@ export function ImageAltAuditorWidget({
   };
 
   const filteredImages = React.useMemo(() => {
-    if (filter === 'all') return report.images;
+    if (filter === "all") return report.images;
     return report.images.filter((img) => img.status === filter);
   }, [report.images, filter]);
 
@@ -66,13 +68,13 @@ export function ImageAltAuditorWidget({
     <div
       className={className}
       style={{
-        fontFamily: 'inherit',
-        background: 'var(--color-kumo-base, #181818)',
+        fontFamily: "inherit",
+        background: "var(--color-kumo-base, #181818)",
         borderRadius: 8,
-        border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))',
-        padding: '1.25rem',
-        color: 'var(--text-color-kumo-default, #ededed)',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+        border: "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))",
+        padding: "1.25rem",
+        color: "var(--text-color-kumo-default, #ededed)",
+        boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
         ...style,
       }}
     >
@@ -84,30 +86,32 @@ export function ImageAltAuditorWidget({
       />
 
       {/* Image Cards List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {report.totalImages === 0 ? (
           <div
             style={{
-              padding: '2rem',
-              textAlign: 'center',
-              color: 'var(--text-color-kumo-subtle, #a0a0a0)',
-              background: 'var(--color-kumo-recessed, #141414)',
+              padding: "2rem",
+              textAlign: "center",
+              color: "var(--text-color-kumo-subtle, #a0a0a0)",
+              background: "var(--color-kumo-recessed, #141414)",
               borderRadius: 6,
-              border: '1px dashed var(--color-kumo-line, rgba(255, 255, 255, 0.15))',
-              fontSize: '0.875rem',
+              border:
+                "1px dashed var(--color-kumo-line, rgba(255, 255, 255, 0.15))",
+              fontSize: "0.875rem",
             }}
           >
-            No images detected in draft content. Add HTML &lt;img&gt; or Markdown images to audit them.
+            No images detected in draft content. Add HTML &lt;img&gt; or
+            Markdown images to audit them.
           </div>
         ) : filteredImages.length === 0 ? (
           <div
             style={{
-              padding: '1.5rem',
-              textAlign: 'center',
-              color: 'var(--text-color-kumo-subtle, #a0a0a0)',
-              background: 'var(--color-kumo-recessed, #141414)',
+              padding: "1.5rem",
+              textAlign: "center",
+              color: "var(--text-color-kumo-subtle, #a0a0a0)",
+              background: "var(--color-kumo-recessed, #141414)",
               borderRadius: 6,
-              fontSize: '0.875rem',
+              fontSize: "0.875rem",
             }}
           >
             No images match the selected filter.

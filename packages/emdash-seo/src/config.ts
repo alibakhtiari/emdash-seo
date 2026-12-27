@@ -1,4 +1,4 @@
-import type { SeoPluginOptions, LocalBusinessInfo } from './types.js';
+import type { SeoPluginOptions, LocalBusinessInfo } from "./types.js";
 
 export const DEFAULT_LOCAL_BUSINESS: LocalBusinessInfo = {
   name: "Local Service Business",
@@ -20,10 +20,7 @@ export const DEFAULT_LOCAL_BUSINESS: LocalBusinessInfo = {
     longitude: "-0.1278",
   },
   geoRadiusMeters: "30000",
-  openingHours: [
-    "Mo,Tu,We,Th,Fr 08:00-18:00",
-    "Sa 09:00-17:00",
-  ],
+  openingHours: ["Mo,Tu,We,Th,Fr 08:00-18:00", "Sa 09:00-17:00"],
   sameAs: [
     "https://facebook.com/example",
     "https://instagram.com/example",
@@ -115,48 +112,54 @@ export interface ResolveVariablesContext {
 export function resolveSeoVariables(
   template: string,
   ctx: ResolveVariablesContext,
-  options: Partial<SeoPluginOptions> = {}
+  options: Partial<SeoPluginOptions> = {},
 ): string {
-  if (!template) return '';
+  if (!template) return "";
 
   const opts = { ...DEFAULT_OPTIONS, ...options };
-  const separator = opts.defaultSeparator || ' | ';
-  const siteName = opts.siteName || 'EmDash CMS Site';
+  const separator = opts.defaultSeparator || " | ";
+  const siteName = opts.siteName || "EmDash CMS Site";
 
   const now = new Date();
   const currentDate = now.toISOString().slice(0, 10);
   const currentYear = String(now.getUTCFullYear());
-  const currentMonth = now.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' });
+  const currentMonth = now.toLocaleString("en-GB", {
+    month: "long",
+    timeZone: "UTC",
+  });
 
   let result = template
-    .replace(/%seo_title%/gi, ctx.seoTitle || ctx.title || '')
-    .replace(/%focus_?kw%/gi, ctx.focusKeyword || '')
+    .replace(/%seo_title%/gi, ctx.seoTitle || ctx.title || "")
+    .replace(/%focus_?kw%/gi, ctx.focusKeyword || "")
     .replace(/%currentdate%/gi, currentDate)
     .replace(/%currentmonth%/gi, currentMonth)
     .replace(/%currentyear%/gi, currentYear)
-    .replace(/%tag%/gi, ctx.tag || '')
-    .replace(/%search%/gi, ctx.searchQuery || '')
-    .replace(/%page%/gi, ctx.page !== undefined && ctx.page !== null ? String(ctx.page) : '')
-    .replace(/%pt_plural%/gi, ctx.postTypePlural || '')
-    .replace(/%parent_title%/gi, ctx.parentTitle || '')
-    .replace(/%title%/gi, ctx.title || '')
+    .replace(/%tag%/gi, ctx.tag || "")
+    .replace(/%search%/gi, ctx.searchQuery || "")
+    .replace(
+      /%page%/gi,
+      ctx.page !== undefined && ctx.page !== null ? String(ctx.page) : "",
+    )
+    .replace(/%pt_plural%/gi, ctx.postTypePlural || "")
+    .replace(/%parent_title%/gi, ctx.parentTitle || "")
+    .replace(/%title%/gi, ctx.title || "")
     .replace(/%separator%/gi, separator)
     .replace(/%sep%/gi, separator)
     .replace(/%siteName%/gi, siteName)
     .replace(/%sitename%/gi, siteName)
-    .replace(/%excerpt%/gi, ctx.excerpt || '')
-    .replace(/%date%/gi, ctx.date || '')
-    .replace(/%category%/gi, ctx.category || '');
+    .replace(/%excerpt%/gi, ctx.excerpt || "")
+    .replace(/%date%/gi, ctx.date || "")
+    .replace(/%category%/gi, ctx.category || "");
 
   // Handle %customField:fieldName%
   result = result.replace(/%customField:([a-zA-Z0-9_]+)%/gi, (_, key) => {
-    return ctx.customFields?.[key] ? String(ctx.customFields[key]) : '';
+    return ctx.customFields?.[key] ? String(ctx.customFields[key]) : "";
   });
 
   // Clean double spaces or leading/trailing separators
   return result
-    .replace(/\s+/g, ' ')
+    .replace(/\s+/g, " ")
     .trim()
-    .replace(new RegExp(`^\\${separator.trim()}\\s*`), '')
-    .replace(new RegExp(`\\s*\\${separator.trim()}$`), '');
+    .replace(new RegExp(`^\\${separator.trim()}\\s*`), "")
+    .replace(new RegExp(`\\s*\\${separator.trim()}$`), "");
 }

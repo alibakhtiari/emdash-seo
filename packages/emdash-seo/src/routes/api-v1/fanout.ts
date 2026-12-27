@@ -1,10 +1,13 @@
-import type { SeoPluginOptions } from '../../types.js';
-import { jsonResponse } from './helpers.js';
-import { requireSeoCapFor } from '../../engine/auth.js';
-import { collectSitemapEntries } from '../sitemap.js';
-import { getOrCreateIndexNowKey, submitToIndexNow } from '../../engine/indexnow.js';
+import type { SeoPluginOptions } from "../../types.js";
+import { jsonResponse } from "./helpers.js";
+import { requireSeoCapFor } from "../../engine/auth.js";
+import { collectSitemapEntries } from "../sitemap.js";
+import {
+  getOrCreateIndexNowKey,
+  submitToIndexNow,
+} from "../../engine/indexnow.js";
 
-const FANOUT_SNAPSHOT_KV = 'seo:sitemap:lastmods';
+const FANOUT_SNAPSHOT_KV = "seo:sitemap:lastmods";
 const FANOUT_MAX_URLS = 200;
 
 /**
@@ -14,19 +17,28 @@ const FANOUT_MAX_URLS = 200;
  * external scheduler (or manual trigger); without KV it 501s honestly
  * instead of fabricating a diff.
  */
-export async function handleIndexNowFanout(ctx: any, options: SeoPluginOptions): Promise<Response> {
-  const denied = await requireSeoCapFor(ctx, 'indexnow');
+export async function handleIndexNowFanout(
+  ctx: any,
+  options: SeoPluginOptions,
+): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "indexnow");
   if (denied) {
-    return jsonResponse({ error: 'Forbidden: editor role cannot manage indexnow.' }, denied.status);
+    return jsonResponse(
+      { error: "Forbidden: editor role cannot manage indexnow." },
+      denied.status,
+    );
   }
   if (!ctx?.kv?.get || !ctx?.kv?.set) {
-    return jsonResponse({ error: 'Fan-out requires KV storage for the lastmod snapshot.' }, 501);
+    return jsonResponse(
+      { error: "Fan-out requires KV storage for the lastmod snapshot." },
+      501,
+    );
   }
   let snapshot: Record<string, string> = {};
   try {
     const raw = await ctx.kv.get(FANOUT_SNAPSHOT_KV);
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (parsed && typeof parsed === 'object') snapshot = parsed;
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (parsed && typeof parsed === "object") snapshot = parsed;
   } catch {
     snapshot = {};
   }
@@ -36,9 +48,12 @@ export async function handleIndexNowFanout(ctx: any, options: SeoPluginOptions):
   const next: Record<string, string> = {};
   for (const group of collected) {
     for (const entry of group.entries) {
-      if (!entry.loc || !entry.loc.startsWith('http')) continue;
-      next[entry.loc] = entry.lastmod || '';
-      if (snapshot[entry.loc] !== (entry.lastmod || '') && changed.length < FANOUT_MAX_URLS) {
+      if (!entry.loc || !entry.loc.startsWith("http")) continue;
+      next[entry.loc] = entry.lastmod || "";
+      if (
+        snapshot[entry.loc] !== (entry.lastmod || "") &&
+        changed.length < FANOUT_MAX_URLS
+      ) {
         changed.push(entry.loc);
       }
     }
@@ -48,7 +63,7 @@ export async function handleIndexNowFanout(ctx: any, options: SeoPluginOptions):
   try {
     host = new URL(options.siteUrl).hostname;
   } catch {
-    return jsonResponse({ error: 'Invalid siteUrl.' }, 500);
+    return jsonResponse({ error: "Invalid siteUrl." }, 500);
   }
   const key = await getOrCreateIndexNowKey(ctx.kv, options.indexnowKey);
   const result = await submitToIndexNow({ host, key, urls: changed });
@@ -57,5 +72,9 @@ export async function handleIndexNowFanout(ctx: any, options: SeoPluginOptions):
   } catch {
     // Submission already happened; snapshot retry next run
   }
-  return jsonResponse({ success: result.ok, submitted: changed.length, total: Object.keys(next).length });
+  return jsonResponse({
+    success: result.ok,
+    submitted: changed.length,
+    total: Object.keys(next).length,
+  });
 }

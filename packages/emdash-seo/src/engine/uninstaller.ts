@@ -14,18 +14,25 @@ export interface UninstallResult {
 
 export async function handlePluginUninstall(
   _event?: any,
-  ctx?: any
+  ctx?: any,
 ): Promise<UninstallResult> {
-  const tables = ['seo_link_graph', 'seo_404_logs', 'seo_audit_runs', 'seo_settings'];
+  const tables = [
+    "seo_link_graph",
+    "seo_404_logs",
+    "seo_audit_runs",
+    "seo_settings",
+  ];
   const dropped: string[] = [];
   let purgedKvKeys = 0;
 
   if (ctx?.db) {
-    if (typeof ctx.db.batch === 'function') {
-      const stmts = tables.map((t) => ctx.db.prepare(`DROP TABLE IF EXISTS ${t};`));
+    if (typeof ctx.db.batch === "function") {
+      const stmts = tables.map((t) =>
+        ctx.db.prepare(`DROP TABLE IF EXISTS ${t};`),
+      );
       await ctx.db.batch(stmts);
       dropped.push(...tables);
-    } else if (typeof ctx.db.prepare === 'function') {
+    } else if (typeof ctx.db.prepare === "function") {
       for (const t of tables) {
         await ctx.db.prepare(`DROP TABLE IF EXISTS ${t};`).run();
         dropped.push(t);
@@ -35,11 +42,15 @@ export async function handlePluginUninstall(
 
   if (ctx?.kv) {
     try {
-      if (typeof ctx.kv.list === 'function' && typeof ctx.kv.delete === 'function') {
-        const res = await ctx.kv.list({ prefix: 'settings:' });
+      if (
+        typeof ctx.kv.list === "function" &&
+        typeof ctx.kv.delete === "function"
+      ) {
+        const res = await ctx.kv.list({ prefix: "settings:" });
         const keys = Array.isArray(res) ? res : res?.keys || [];
         for (const item of keys) {
-          const keyName = typeof item === 'string' ? item : item?.name || item?.key;
+          const keyName =
+            typeof item === "string" ? item : item?.name || item?.key;
           if (keyName) {
             await ctx.kv.delete(keyName);
             purgedKvKeys++;

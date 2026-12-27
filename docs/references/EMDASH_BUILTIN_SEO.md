@@ -9,16 +9,16 @@
 
 EmDash provides core search engine optimization (SEO) features for content entries, page heads, sitemaps, `robots.txt`, and redirects. Most of them work once a collection has SEO enabled and the site renders `<EmDashHead>` in its page heads.
 
-| Feature | Output | Requires |
-| :--- | :--- | :--- |
-| **SEO Panel** | Title, description, image, canonical URL, and no-index per entry | SEO enabled on the collection (`supports: ["seo"]`) |
-| **Head Metadata** | Description, robots, canonical, Open Graph, and Twitter Card tags | `<EmDashHead>` in the page head |
-| **Structured Data** | JSON-LD `BlogPosting` or `WebSite` | `<EmDashHead>` in the page head |
-| **Sitemaps** | `/sitemap.xml` and `/sitemap-{collection}.xml` | SEO enabled on the collection |
-| **`robots.txt`** | `/robots.txt` with a sitemap reference | Enabled by default |
-| **Site-wide Settings** | Verification tags, default social image, title separator | Values in **Settings > SEO** in admin |
-| **Translations** | `hreflang` links in the head and the sitemap | Astro i18n configured |
-| **Redirects & 404 Log** | Redirect (301, 302, 307, 308) and gone (410, 451) rules, log of missed URLs | Enabled by default |
+| Feature                 | Output                                                                      | Requires                                            |
+| :---------------------- | :-------------------------------------------------------------------------- | :-------------------------------------------------- |
+| **SEO Panel**           | Title, description, image, canonical URL, and no-index per entry            | SEO enabled on the collection (`supports: ["seo"]`) |
+| **Head Metadata**       | Description, robots, canonical, Open Graph, and Twitter Card tags           | `<EmDashHead>` in the page head                     |
+| **Structured Data**     | JSON-LD `BlogPosting` or `WebSite`                                          | `<EmDashHead>` in the page head                     |
+| **Sitemaps**            | `/sitemap.xml` and `/sitemap-{collection}.xml`                              | SEO enabled on the collection                       |
+| **`robots.txt`**        | `/robots.txt` with a sitemap reference                                      | Enabled by default                                  |
+| **Site-wide Settings**  | Verification tags, default social image, title separator                    | Values in **Settings > SEO** in admin               |
+| **Translations**        | `hreflang` links in the head and the sitemap                                | Astro i18n configured                               |
+| **Redirects & 404 Log** | Redirect (301, 302, 307, 308) and gone (410, 451) rules, log of missed URLs | Enabled by default                                  |
 
 ---
 
@@ -36,15 +36,20 @@ Turn on **SEO** for a collection in **Content Types** in the EmDash admin. In a 
       "urlPattern": "/posts/{slug}",
       "supports": ["drafts", "revisions", "seo"],
       "fields": [
-        { "slug": "title", "label": "Title", "type": "string", "required": true }
+        {
+          "slug": "title",
+          "label": "Title",
+          "type": "string",
+          "required": true
+        }
       ]
     }
   ]
 }
 ```
 
-* **Behavior:** With SEO enabled, the editor of a saved entry displays an **SEO** panel in the admin UI, and published entries appear in the collection's sitemap.
-* **Routability:** Collections with **Routable** turned off stay out of the sitemap.
+- **Behavior:** With SEO enabled, the editor of a saved entry displays an **SEO** panel in the admin UI, and published entries appear in the collection's sitemap.
+- **Routability:** Collections with **Routable** turned off stay out of the sitemap.
 
 ---
 
@@ -52,13 +57,13 @@ Turn on **SEO** for a collection in **Content Types** in the EmDash admin. In a 
 
 The **SEO** panel in the entry editor provides the following controls:
 
-* **OG Image:** The social preview image (`og:image`) and the image listed for the entry in the XML sitemap.
-* **SEO Title:** Replaces the entry title in social previews, structured data, and in `<title>` when the page renders the title from `getSeoMeta()`.
-* **Meta Description:** The summary snippet shown below the title in search engine result pages (SERPs). The panel counts characters against a 160-character guideline.
-* **Canonical URL:** Points search engines to the original authoritative version of a page when duplicate URLs exist.
-* **Hide from search engines:** Adds `noindex, nofollow` to the page and removes the entry from the XML sitemap and `hreflang` alternates.
+- **OG Image:** The social preview image (`og:image`) and the image listed for the entry in the XML sitemap.
+- **SEO Title:** Replaces the entry title in social previews, structured data, and in `<title>` when the page renders the title from `getSeoMeta()`.
+- **Meta Description:** The summary snippet shown below the title in search engine result pages (SERPs). The panel counts characters against a 160-character guideline.
+- **Canonical URL:** Points search engines to the original authoritative version of a page when duplicate URLs exist.
+- **Hide from search engines:** Adds `noindex, nofollow` to the page and removes the entry from the XML sitemap and `hreflang` alternates.
 
-*Empty fields fall back to values passed to `createPublicPageContext()`. `getSeoMeta()` falls back to the entry’s `title` and `excerpt` fields.*
+_Empty fields fall back to values passed to `createPublicPageContext()`. `getSeoMeta()` falls back to the entry’s `title` and `excerpt` fields._
 
 ---
 
@@ -113,6 +118,7 @@ const page = createPublicPageContext({
 ```
 
 ### Tags Rendered by `<EmDashHead>`:
+
 1. Meta description (`<meta name="description" content="...">`).
 2. Robots directives (`<meta name="robots" content="noindex, nofollow">`) when hidden from search engines.
 3. Canonical link (`<link rel="canonical" href="...">`) and `og:url`.
@@ -127,20 +133,22 @@ const page = createPublicPageContext({
 ## 5. Built-in Structured Data (JSON-LD)
 
 `<EmDashHead>` adds a JSON-LD `<script type="application/ld+json">` tag based on page context:
-* **Articles (`pageType: "article"`):** Emits a `BlogPosting` schema with headline, description, image, datePublished, dateModified, author, and publisher.
-* **Other Pages (`kind: "custom"`):** Emits a basic `WebSite` schema with site name and URL.
 
-*Plugins can extend or replace structured data through the `page:metadata` hook.*
+- **Articles (`pageType: "article"`):** Emits a `BlogPosting` schema with headline, description, image, datePublished, dateModified, author, and publisher.
+- **Other Pages (`kind: "custom"`):** Emits a basic `WebSite` schema with site name and URL.
+
+_Plugins can extend or replace structured data through the `page:metadata` hook._
 
 ---
 
 ## 6. Built-in Sitemaps
 
 EmDash serves an automatic XML sitemap index at `/sitemap.xml`:
-* **Index Structure:** Points to child sitemaps at `/sitemap-{collection}.xml` for each collection with at least one published entry, including `<lastmod>` dates.
-* **Inclusions & Filters:** Lists published, non-deleted entries with slugs that are not hidden (`noindex`).
-* **Images:** Includes Google image sitemap extensions (`<image:image><image:loc>...</image:loc></image:image>`) for entry OG images.
-* **Pagination:** Up to 50,000 entries per collection sitemap, ordered by last update.
+
+- **Index Structure:** Points to child sitemaps at `/sitemap-{collection}.xml` for each collection with at least one published entry, including `<lastmod>` dates.
+- **Inclusions & Filters:** Lists published, non-deleted entries with slugs that are not hidden (`noindex`).
+- **Images:** Includes Google image sitemap extensions (`<image:image><image:loc>...</image:loc></image:image>`) for entry OG images.
+- **Pagination:** Up to 50,000 entries per collection sitemap, ordered by last update.
 
 ---
 
@@ -165,22 +173,24 @@ Custom robots rules can be configured in **Settings > SEO > robots.txt**. EmDash
 ## 8. Site-wide SEO Settings (**Settings > SEO**)
 
 Located in the EmDash Admin Panel under **Settings > SEO**:
-* **Title Separator:** The divider character between page title and site name (e.g. `|`, `—`).
-* **Default Social Image:** Global fallback `og:image` when an entry has no featured or custom social image.
-* **Search Engine Verification:** Webmaster verification tokens:
-  * Google Verification: Emits `<meta name="google-site-verification" content="...">`.
-  * Bing Verification: Emits `<meta name="msvalidate.01" content="...">`.
-* **robots.txt Editor:** Overrides default virtual `robots.txt`.
+
+- **Title Separator:** The divider character between page title and site name (e.g. `|`, `—`).
+- **Default Social Image:** Global fallback `og:image` when an entry has no featured or custom social image.
+- **Search Engine Verification:** Webmaster verification tokens:
+  - Google Verification: Emits `<meta name="google-site-verification" content="...">`.
+  - Bing Verification: Emits `<meta name="msvalidate.01" content="...">`.
+- **robots.txt Editor:** Overrides default virtual `robots.txt`.
 
 ---
 
 ## 9. Built-in Redirects & 404 Monitoring
 
 Managed via **Redirects** in the EmDash Admin Panel:
-* **Redirect Rules:** Supports status codes `301`, `302`, `307`, `308`, `410 Gone`, and `451 Unavailable For Legal Reasons`.
-* **Pattern Matching:** Supports named segments (`/old/[slug]`) and catch-all wildcards (`/old-blog/[...path]`).
-* **Auto-Redirect on Slug Change:** Changing an entry slug automatically generates a `301` redirect from the old URL and collapses redirect chains.
-* **404 Error Log:** Tracks missed requests (up to 10,000 URLs) with frequency counts in the **404 Errors** tab, enabling one-click creation of 301 redirects or 410 Gone markers.
+
+- **Redirect Rules:** Supports status codes `301`, `302`, `307`, `308`, `410 Gone`, and `451 Unavailable For Legal Reasons`.
+- **Pattern Matching:** Supports named segments (`/old/[slug]`) and catch-all wildcards (`/old-blog/[...path]`).
+- **Auto-Redirect on Slug Change:** Changing an entry slug automatically generates a `301` redirect from the old URL and collapses redirect chains.
+- **404 Error Log:** Tracks missed requests (up to 10,000 URLs) with frequency counts in the **404 Errors** tab, enabling one-click creation of 301 redirects or 410 Gone markers.
 
 ---
 
@@ -188,13 +198,13 @@ Managed via **Redirects** in the EmDash Admin Panel:
 
 The `@emdash/plugin-seo` suite does not discard EmDash's built-ins; it builds directly upon them to achieve **full Rank Math Pro / Yoast Premium parity**:
 
-| Capability | EmDash Built-in | `@emdash/plugin-seo` Extension |
-| :--- | :--- | :--- |
-| **JSON-LD Schema** | Basic `BlogPosting` or `WebSite` | Full **Connected Schema `@graph`**: `LocalBusiness`, `Organization`, `Service`, `OfferCatalog`, `BreadcrumbList`, `ItemList`, `FAQPage`, and `AggregateRating` |
-| **On-Page Content Audit** | Character counter only | **Real-Time Content Analyzer**: Keyword density (0.8–2.5%), keyword placement (title, slug, intro, headings), word count, single H1, and image alt tags |
-| **AI Search Protocols** | Not supported | Dynamic edge `/llms.txt` and `/llms-full.txt` generators |
-| **Navigation & SERP UX** | Basic breadcrumb routes | Automated visual `<Breadcrumbs />` component + Google `BreadcrumbList` microdata |
-| **Table of Contents** | Not supported | Dynamic `<TableOfContents />` with auto-slugified anchors and Google `ItemList` sitelink jump markup |
-| **FAQ Accordions** | Not supported | Interactive `<FaqBlock />` component + Google `FAQPage` schema |
-| **WordPress Migration** | Copies raw meta into custom fields | Intercepts `content:beforeSave` to normalize Rank Math/Yoast SEO fields, extract Gutenberg FAQ blocks into `data.seo.faqs`, and strip static TOC blocks |
-| **Head Rendering** | `<EmDashHead />` (basic meta + basic schema) | `<SeoHead />` runs alongside `<EmDashHead />`, enriching the page with connected entity graphs and advanced Twitter/OpenGraph tags |
+| Capability                | EmDash Built-in                              | `@emdash/plugin-seo` Extension                                                                                                                                 |
+| :------------------------ | :------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **JSON-LD Schema**        | Basic `BlogPosting` or `WebSite`             | Full **Connected Schema `@graph`**: `LocalBusiness`, `Organization`, `Service`, `OfferCatalog`, `BreadcrumbList`, `ItemList`, `FAQPage`, and `AggregateRating` |
+| **On-Page Content Audit** | Character counter only                       | **Real-Time Content Analyzer**: Keyword density (0.8–2.5%), keyword placement (title, slug, intro, headings), word count, single H1, and image alt tags        |
+| **AI Search Protocols**   | Not supported                                | Dynamic edge `/llms.txt` and `/llms-full.txt` generators                                                                                                       |
+| **Navigation & SERP UX**  | Basic breadcrumb routes                      | Automated visual `<Breadcrumbs />` component + Google `BreadcrumbList` microdata                                                                               |
+| **Table of Contents**     | Not supported                                | Dynamic `<TableOfContents />` with auto-slugified anchors and Google `ItemList` sitelink jump markup                                                           |
+| **FAQ Accordions**        | Not supported                                | Interactive `<FaqBlock />` component + Google `FAQPage` schema                                                                                                 |
+| **WordPress Migration**   | Copies raw meta into custom fields           | Intercepts `content:beforeSave` to normalize Rank Math/Yoast SEO fields, extract Gutenberg FAQ blocks into `data.seo.faqs`, and strip static TOC blocks        |
+| **Head Rendering**        | `<EmDashHead />` (basic meta + basic schema) | `<SeoHead />` runs alongside `<EmDashHead />`, enriching the page with connected entity graphs and advanced Twitter/OpenGraph tags                             |

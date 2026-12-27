@@ -7,7 +7,7 @@ export interface DetectedEntity {
 export interface EntityGap {
   entity: string;
   recommendedCategory: string;
-  importance: 'critical' | 'recommended' | 'optional';
+  importance: "critical" | "recommended" | "optional";
 }
 
 export interface ReadabilityMetrics {
@@ -25,7 +25,7 @@ export interface TechnicalChecks {
 
 export interface StatelessAnalyzeResponse {
   entityCoverageIndex: number;
-  grade: 'Good' | 'OK' | 'Needs Improvement';
+  grade: "Good" | "OK" | "Needs Improvement";
   entitiesDetected: DetectedEntity[];
   entityGaps: EntityGap[];
   readability: ReadabilityMetrics;

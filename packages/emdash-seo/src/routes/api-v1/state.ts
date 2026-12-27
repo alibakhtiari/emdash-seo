@@ -1,5 +1,5 @@
-import type { AuditSnapshot, RedirectRule } from '../../types.js';
-import type { NotFoundEntry } from './types.js';
+import type { AuditSnapshot, RedirectRule } from "../../types.js";
+import type { NotFoundEntry } from "./types.js";
 
 export let latestV1AuditSnapshot: AuditSnapshot | null = null;
 
@@ -15,7 +15,7 @@ export interface AuditHistoryPoint {
   warning: number;
 }
 
-export const AUDIT_HISTORY_KV_KEY = 'seo:audit:history';
+export const AUDIT_HISTORY_KV_KEY = "seo:audit:history";
 const AUDIT_HISTORY_MAX = 30;
 
 let auditHistory: AuditHistoryPoint[] = [];
@@ -31,10 +31,14 @@ function toHistoryPoint(snapshot: AuditSnapshot): AuditHistoryPoint {
 }
 
 /** Append a snapshot to the capped history (memory + KV, best-effort). */
-export async function appendAuditHistory(ctx: any, snapshot: AuditSnapshot): Promise<void> {
+export async function appendAuditHistory(
+  ctx: any,
+  snapshot: AuditSnapshot,
+): Promise<void> {
   const point = toHistoryPoint(snapshot);
   auditHistory.push(point);
-  if (auditHistory.length > AUDIT_HISTORY_MAX) auditHistory = auditHistory.slice(-AUDIT_HISTORY_MAX);
+  if (auditHistory.length > AUDIT_HISTORY_MAX)
+    auditHistory = auditHistory.slice(-AUDIT_HISTORY_MAX);
   try {
     await ctx?.kv?.set?.(AUDIT_HISTORY_KV_KEY, auditHistory);
   } catch {
@@ -47,7 +51,7 @@ export async function getAuditHistory(ctx: any): Promise<AuditHistoryPoint[]> {
   if (auditHistory.length > 0) return [...auditHistory];
   try {
     const raw = await ctx?.kv?.get?.(AUDIT_HISTORY_KV_KEY);
-    const items = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const items = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (Array.isArray(items)) {
       auditHistory = items.slice(-AUDIT_HISTORY_MAX);
       return [...auditHistory];
@@ -71,8 +75,8 @@ export function resetApiV1State(): void {
 
 export const MAX_404_ENTRIES = 1000;
 
-export const V1_REDIRECTS_KV_KEY = 'seo:v1:redirects';
-export const V1_404S_KV_KEY = 'seo:v1:404s';
+export const V1_REDIRECTS_KV_KEY = "seo:v1:redirects";
+export const V1_404S_KV_KEY = "seo:v1:404s";
 
 type KvLike = {
   get(key: string): Promise<any>;
@@ -81,7 +85,8 @@ type KvLike = {
 
 function readKv(ctx: any): KvLike | null {
   const kv = ctx?.kv;
-  if (kv && typeof kv.get === 'function' && typeof kv.set === 'function') return kv as KvLike;
+  if (kv && typeof kv.get === "function" && typeof kv.set === "function")
+    return kv as KvLike;
   return null;
 }
 
@@ -91,7 +96,7 @@ async function loadArrayKey(ctx: any, key: string): Promise<any[] | null> {
   try {
     const raw = await kv.get(key);
     if (Array.isArray(raw)) return raw;
-    if (typeof raw === 'string') {
+    if (typeof raw === "string") {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
     }
@@ -101,7 +106,11 @@ async function loadArrayKey(ctx: any, key: string): Promise<any[] | null> {
   return null;
 }
 
-async function saveArrayKey(ctx: any, key: string, value: any[]): Promise<void> {
+async function saveArrayKey(
+  ctx: any,
+  key: string,
+  value: any[],
+): Promise<void> {
   const kv = readKv(ctx);
   if (!kv) return;
   try {
@@ -116,24 +125,24 @@ async function saveArrayKey(ctx: any, key: string, value: any[]): Promise<void> 
 // KV snapshot second; module memory last (dev/test fallback).
 function hostRedirectAccess(ctx: any): any | null {
   const r = ctx?.redirects;
-  return r && typeof r.list === 'function' ? r : null;
+  return r && typeof r.list === "function" ? r : null;
 }
 
 // Map a host RedirectInfo row onto the plugin RedirectRule shape.
 // Extra host fields (_rev for conditional writes, hits, group) ride along.
 export function fromHostRedirect(info: any): RedirectRule {
-  const comparison = info?.isPattern ? 'regex' : 'exact';
+  const comparison = info?.isPattern ? "regex" : "exact";
   return {
-    id: String(info?.id ?? ''),
-    pattern: info?.source ?? '',
-    from: info?.source ?? '',
-    destination: info?.destination ?? '',
-    to: info?.destination ?? '',
+    id: String(info?.id ?? ""),
+    pattern: info?.source ?? "",
+    from: info?.source ?? "",
+    destination: info?.destination ?? "",
+    to: info?.destination ?? "",
     comparison,
     matchType: comparison,
     statusCode: Number(info?.type ?? 301),
-    status: info?.enabled === false ? 'inactive' : 'active',
-    hitCount: typeof info?.hits === 'number' ? info.hits : undefined,
+    status: info?.enabled === false ? "inactive" : "active",
+    hitCount: typeof info?.hits === "number" ? info.hits : undefined,
     ...(info?.groupName ? { groupName: info.groupName } : {}),
     ...(info?.auto ? { auto: true } : {}),
   } as RedirectRule;
@@ -144,7 +153,7 @@ export function toHostCreateInput(rule: RedirectRule): Record<string, any> {
     source: rule.pattern || (rule as any).from,
     destination: rule.destination ?? (rule as any).to,
     type: Number(rule.statusCode ?? 301),
-    enabled: (rule.status || 'active') !== 'inactive',
+    enabled: (rule.status || "active") !== "inactive",
   };
 }
 
@@ -158,7 +167,10 @@ export async function loadRedirectRules(ctx?: any): Promise<RedirectRule[]> {
       const collected: RedirectRule[] = [];
       let cursor: string | undefined;
       for (let page = 0; page < 5; page++) {
-        const res = await host.list({ limit: 100, ...(cursor ? { cursor } : {}) });
+        const res = await host.list({
+          limit: 100,
+          ...(cursor ? { cursor } : {}),
+        });
         const items = Array.isArray(res) ? res : res?.items;
         if (!Array.isArray(items) || items.length === 0) break;
         for (const info of items) collected.push(fromHostRedirect(info));
@@ -211,11 +223,14 @@ export async function persist404Logs(ctx?: any): Promise<void> {
 export function recordRedirectHit(rule: RedirectRule | null | undefined): void {
   if (!rule) return;
   const entry = rule as RedirectRule & { hitCount?: number };
-  entry.hitCount = typeof entry.hitCount === 'number' ? entry.hitCount + 1 : 1;
+  entry.hitCount = typeof entry.hitCount === "number" ? entry.hitCount + 1 : 1;
 }
 
-export function record404Hit(path: string, referrer: string | null = null): void {
-  const normPath = path.startsWith('/') ? path : `/${path}`;
+export function record404Hit(
+  path: string,
+  referrer: string | null = null,
+): void {
+  const normPath = path.startsWith("/") ? path : `/${path}`;
   const existing = v1NotFoundLogs.find((entry) => entry.path === normPath);
   if (existing) {
     existing.count += 1;
@@ -241,7 +256,7 @@ export function record404Hit(path: string, referrer: string | null = null): void
 export async function record404HitPersistent(
   ctx: any,
   path: string,
-  referrer: string | null = null
+  referrer: string | null = null,
 ): Promise<void> {
   record404Hit(path, referrer);
   try {
@@ -252,7 +267,10 @@ export async function record404HitPersistent(
 }
 
 // Record a redirect hit on the matched rule and persist to KV when available.
-export async function recordRedirectHitPersistent(ctx: any, rule: RedirectRule | null | undefined): Promise<void> {
+export async function recordRedirectHitPersistent(
+  ctx: any,
+  rule: RedirectRule | null | undefined,
+): Promise<void> {
   recordRedirectHit(rule);
   try {
     await persistRedirectRules(ctx);
@@ -262,7 +280,9 @@ export async function recordRedirectHitPersistent(ctx: any, rule: RedirectRule |
 }
 
 export function prune404Logs(retentionDays = 30): number {
-  const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
+  const cutoff = new Date(
+    Date.now() - retentionDays * 24 * 60 * 60 * 1000,
+  ).toISOString();
   const initialCount = v1NotFoundLogs.length;
   v1NotFoundLogs = v1NotFoundLogs.filter((entry) => entry.lastSeen >= cutoff);
   return initialCount - v1NotFoundLogs.length;

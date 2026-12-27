@@ -1,13 +1,16 @@
-import * as React from 'react';
-import { auditReadability } from '../../engine/readability-auditor.js';
-import { auditImageAlts } from '../../engine/alt-auditor.js';
-import { analyzeContent } from '../../engine/content-analyzer.js';
-import { auditGeoAeo } from '../../engine/geo-aeo-analyzer.js';
-import { inferSchemaType } from '../../engine/schema-nodes.js';
-import type { AuthorProfile, FaqItem, HowToStep } from '../../types.js';
-import { extractEditorDomSnapshot, type EditorDomSnapshot } from './dom-extractor.js';
-import { WidgetMetricBar } from './WidgetMetricBar.js';
-import { WidgetStudioDrawer } from './WidgetStudioDrawer.js';
+import * as React from "react";
+import { auditReadability } from "../../engine/readability-auditor.js";
+import { auditImageAlts } from "../../engine/alt-auditor.js";
+import { analyzeContent } from "../../engine/content-analyzer.js";
+import { auditGeoAeo } from "../../engine/geo-aeo-analyzer.js";
+import { inferSchemaType } from "../../engine/schema-nodes.js";
+import type { AuthorProfile, FaqItem, HowToStep } from "../../types.js";
+import {
+  extractEditorDomSnapshot,
+  type EditorDomSnapshot,
+} from "./dom-extractor.js";
+import { WidgetMetricBar } from "./WidgetMetricBar.js";
+import { WidgetStudioDrawer } from "./WidgetStudioDrawer.js";
 import {
   IconTarget,
   IconClose,
@@ -15,7 +18,7 @@ import {
   IconChevronDown,
   IconSparkles,
   IconTag,
-} from '../icons.js';
+} from "../icons.js";
 
 export interface FocusKeywordFieldWidgetProps {
   value?: string | null;
@@ -31,47 +34,60 @@ export interface FocusKeywordFieldWidgetProps {
 export function FocusKeywordFieldWidget({
   value,
   onChange,
-  label = 'Focus Keyword',
-  id = 'field-focus_keyword',
+  label = "Focus Keyword",
+  id = "field-focus_keyword",
   required = false,
   minimal = false,
 }: FocusKeywordFieldWidgetProps) {
-  const currentKeyword = typeof value === 'string' ? value : '';
+  const currentKeyword = typeof value === "string" ? value : "";
   const [keyword, setKeyword] = React.useState<string>(currentKeyword);
   const [isExpanded, setIsExpanded] = React.useState<boolean>(false);
   const [activeTab, setActiveTab] = React.useState<
-    'readability' | 'geo-aeo' | 'blog-studio' | 'schema-author' | 'alts' | 'serp' | 'checklist'
-  >('readability');
+    | "readability"
+    | "geo-aeo"
+    | "blog-studio"
+    | "schema-author"
+    | "alts"
+    | "serp"
+    | "checklist"
+  >("readability");
 
-  const [author, setAuthor] = React.useState<AuthorProfile>({ name: 'Editorial Team' });
-  const [reviewedBy, setReviewedBy] = React.useState<AuthorProfile | undefined>(undefined);
+  const [author, setAuthor] = React.useState<AuthorProfile>({
+    name: "Editorial Team",
+  });
+  const [reviewedBy, setReviewedBy] = React.useState<AuthorProfile | undefined>(
+    undefined,
+  );
   const [isAutoSchema, setIsAutoSchema] = React.useState<boolean>(true);
-  const [customSchemaType, setCustomSchemaType] = React.useState<string>('Article');
+  const [customSchemaType, setCustomSchemaType] =
+    React.useState<string>("Article");
 
   const [speakableSelectors, setSpeakableSelectors] = React.useState<string[]>([
-    '#field-excerpt',
-    '.post-lead',
-    '.aeo-summary',
+    "#field-excerpt",
+    ".post-lead",
+    ".aeo-summary",
   ]);
   const [faqs, setFaqs] = React.useState<FaqItem[]>([]);
   const [howToSteps, setHowToSteps] = React.useState<HowToStep[]>([]);
 
   const [snapshot, setSnapshot] = React.useState<EditorDomSnapshot>({
-    title: '',
-    excerpt: '',
-    content: '',
+    title: "",
+    excerpt: "",
+    content: "",
     headings: [],
     images: [],
   });
 
   // Dynamic semi-automatic Schema Type inference
   const autoInferredType = React.useMemo(() => {
-    const path = typeof window !== 'undefined' ? window.location.pathname : '';
-    if (/^how\s+to\b/i.test(snapshot.title)) return 'HowTo';
-    return inferSchemaType(path, 'Article') ?? 'Article';
+    const path = typeof window !== "undefined" ? window.location.pathname : "";
+    if (/^how\s+to\b/i.test(snapshot.title)) return "HowTo";
+    return inferSchemaType(path, "Article") ?? "Article";
   }, [snapshot.title]);
 
-  const effectiveSchemaType = isAutoSchema ? autoInferredType : customSchemaType;
+  const effectiveSchemaType = isAutoSchema
+    ? autoInferredType
+    : customSchemaType;
 
   // Sync external value
   React.useEffect(() => {
@@ -110,11 +126,11 @@ export function FocusKeywordFieldWidget({
       refreshSnapshot();
     };
 
-    window.addEventListener('input', handleInput, { passive: true });
+    window.addEventListener("input", handleInput, { passive: true });
     const interval = setInterval(refreshSnapshot, 2500);
 
     return () => {
-      window.removeEventListener('input', handleInput);
+      window.removeEventListener("input", handleInput);
       clearInterval(interval);
     };
   }, [refreshSnapshot]);
@@ -130,16 +146,26 @@ export function FocusKeywordFieldWidget({
       reviewerName: reviewedBy?.name,
       speakableSelectors,
     });
-  }, [keyword, snapshot.title, snapshot.content, snapshot.excerpt, author?.name, reviewedBy?.name, speakableSelectors]);
+  }, [
+    keyword,
+    snapshot.title,
+    snapshot.content,
+    snapshot.excerpt,
+    author?.name,
+    reviewedBy?.name,
+    speakableSelectors,
+  ]);
 
   // Run Realtime Readability Audit
   const readability = React.useMemo(() => {
-    return auditReadability(snapshot.content || snapshot.excerpt || snapshot.title || '');
+    return auditReadability(
+      snapshot.content || snapshot.excerpt || snapshot.title || "",
+    );
   }, [snapshot.content, snapshot.excerpt, snapshot.title]);
 
   // Run Realtime Image Alt Audit
   const altAudit = React.useMemo(() => {
-    return auditImageAlts(snapshot.content || '', {
+    return auditImageAlts(snapshot.content || "", {
       targetKeywords: keyword ? [keyword] : [],
     });
   }, [snapshot.content, keyword]);
@@ -154,53 +180,70 @@ export function FocusKeywordFieldWidget({
   }, [snapshot.content, snapshot.title, snapshot.excerpt, keyword]);
 
   const seoScore = seoReport.score;
-  const seoColor = seoScore >= 80 ? '#4ade80' : seoScore >= 50 ? '#fbbf24' : '#f87171';
-  const seoBg = seoScore >= 80 ? 'rgba(34, 197, 94, 0.12)' : seoScore >= 50 ? 'rgba(245, 158, 11, 0.12)' : 'rgba(239, 68, 68, 0.12)';
+  const seoColor =
+    seoScore >= 80 ? "#4ade80" : seoScore >= 50 ? "#fbbf24" : "#f87171";
+  const seoBg =
+    seoScore >= 80
+      ? "rgba(34, 197, 94, 0.12)"
+      : seoScore >= 50
+        ? "rgba(245, 158, 11, 0.12)"
+        : "rgba(239, 68, 68, 0.12)";
 
-  const kwInTitle = keyword && snapshot.title ? snapshot.title.toLowerCase().includes(keyword.toLowerCase()) : false;
+  const kwInTitle =
+    keyword && snapshot.title
+      ? snapshot.title.toLowerCase().includes(keyword.toLowerCase())
+      : false;
 
   return (
     <div
       id={id}
       style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.625rem',
-        padding: minimal ? '0.375rem 0.5rem' : '0.75rem',
+        display: "flex",
+        flexDirection: "column",
+        gap: "0.625rem",
+        padding: minimal ? "0.375rem 0.5rem" : "0.75rem",
         borderRadius: minimal ? 4 : 8,
-        background: 'var(--color-kumo-surface, #141414)',
-        border: minimal ? 'none' : '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.12))',
+        background: "var(--color-kumo-surface, #141414)",
+        border: minimal
+          ? "none"
+          : "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.12))",
       }}
     >
       {/* Field Label & Focus Mode Pill */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
         <label
           htmlFor={`${id}-input`}
           style={{
-            fontSize: '0.8125rem',
+            fontSize: "0.8125rem",
             fontWeight: 600,
-            color: 'var(--text-color-kumo-strong, #ffffff)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.375rem',
+            color: "var(--text-color-kumo-strong, #ffffff)",
+            display: "flex",
+            alignItems: "center",
+            gap: "0.375rem",
           }}
         >
           <IconTarget size={14} color="var(--color-kumo-brand, #f6821f)" />
           <span>{label}</span>
-          {required && <span style={{ color: '#f87171' }}>*</span>}
+          {required && <span style={{ color: "#f87171" }}>*</span>}
         </label>
 
         {/* Live SEO Readiness Score Badge */}
         <div
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.375rem',
-            padding: '0.125rem 0.5rem',
+            display: "flex",
+            alignItems: "center",
+            gap: "0.375rem",
+            padding: "0.125rem 0.5rem",
             borderRadius: 999,
             background: seoBg,
             border: `1px solid ${seoColor}`,
-            fontSize: '0.6875rem',
+            fontSize: "0.6875rem",
             fontWeight: 600,
             color: seoColor,
           }}
@@ -211,7 +254,7 @@ export function FocusKeywordFieldWidget({
       </div>
 
       {/* Target Keyword Input Box */}
-      <div style={{ display: 'flex', gap: '0.375rem', position: 'relative' }}>
+      <div style={{ display: "flex", gap: "0.375rem", position: "relative" }}>
         <input
           id={`${id}-input`}
           type="text"
@@ -220,32 +263,33 @@ export function FocusKeywordFieldWidget({
           placeholder="e.g. persian rug cleaning london"
           style={{
             flex: 1,
-            padding: '0.5rem 0.625rem',
+            padding: "0.5rem 0.625rem",
             borderRadius: 6,
-            border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))',
-            background: 'var(--color-kumo-control, #222222)',
-            color: 'var(--text-color-kumo-strong, #ffffff)',
-            fontSize: '0.8125rem',
-            outline: 'none',
+            border:
+              "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))",
+            background: "var(--color-kumo-control, #222222)",
+            color: "var(--text-color-kumo-strong, #ffffff)",
+            fontSize: "0.8125rem",
+            outline: "none",
           }}
         />
         {keyword && (
           <button
             type="button"
-            onClick={() => handleKeywordChange('')}
+            onClick={() => handleKeywordChange("")}
             style={{
-              position: 'absolute',
-              right: '0.5rem',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-color-kumo-subtle, #9ca3af)',
-              cursor: 'pointer',
-              fontSize: '0.75rem',
-              padding: '0.25rem',
-              display: 'flex',
-              alignItems: 'center',
+              position: "absolute",
+              right: "0.5rem",
+              top: "50%",
+              transform: "translateY(-50%)",
+              background: "transparent",
+              border: "none",
+              color: "var(--text-color-kumo-subtle, #9ca3af)",
+              cursor: "pointer",
+              fontSize: "0.75rem",
+              padding: "0.25rem",
+              display: "flex",
+              alignItems: "center",
             }}
           >
             <IconClose size={12} />
@@ -256,28 +300,48 @@ export function FocusKeywordFieldWidget({
       {/* Semi-Automatic Schema Selector Bar */}
       <div
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0.35rem 0.625rem',
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "0.35rem 0.625rem",
           borderRadius: 6,
-          background: 'var(--color-kumo-control, #1a1a1a)',
-          border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))',
-          fontSize: '0.75rem',
-          gap: '0.5rem',
+          background: "var(--color-kumo-control, #1a1a1a)",
+          border: "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))",
+          fontSize: "0.75rem",
+          gap: "0.5rem",
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', color: 'var(--text-color-kumo-subtle, #9ca3af)' }}>
-          {isAutoSchema ? <IconSparkles size={13} color="#c084fc" /> : <IconTag size={13} color="#60a5fa" />}
-          <span style={{ fontWeight: 500, color: 'var(--text-color-kumo-strong, #ffffff)' }}>Schema:</span>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.375rem",
+            color: "var(--text-color-kumo-subtle, #9ca3af)",
+          }}
+        >
+          {isAutoSchema ? (
+            <IconSparkles size={13} color="#c084fc" />
+          ) : (
+            <IconTag size={13} color="#60a5fa" />
+          )}
           <span
             style={{
-              fontSize: '0.6875rem',
-              padding: '0.1rem 0.375rem',
+              fontWeight: 500,
+              color: "var(--text-color-kumo-strong, #ffffff)",
+            }}
+          >
+            Schema:
+          </span>
+          <span
+            style={{
+              fontSize: "0.6875rem",
+              padding: "0.1rem 0.375rem",
               borderRadius: 4,
-              background: isAutoSchema ? 'rgba(168, 85, 247, 0.15)' : 'rgba(96, 165, 250, 0.15)',
-              color: isAutoSchema ? '#c084fc' : '#60a5fa',
-              border: `1px solid ${isAutoSchema ? 'rgba(168, 85, 247, 0.3)' : 'rgba(96, 165, 250, 0.3)'}`,
+              background: isAutoSchema
+                ? "rgba(168, 85, 247, 0.15)"
+                : "rgba(96, 165, 250, 0.15)",
+              color: isAutoSchema ? "#c084fc" : "#60a5fa",
+              border: `1px solid ${isAutoSchema ? "rgba(168, 85, 247, 0.3)" : "rgba(96, 165, 250, 0.3)"}`,
             }}
           >
             {isAutoSchema ? `Auto: ${autoInferredType}` : effectiveSchemaType}
@@ -285,10 +349,10 @@ export function FocusKeywordFieldWidget({
         </div>
 
         <select
-          value={isAutoSchema ? 'auto' : effectiveSchemaType}
+          value={isAutoSchema ? "auto" : effectiveSchemaType}
           onChange={(e) => {
             const val = e.target.value;
-            if (val === 'auto') {
+            if (val === "auto") {
               setIsAutoSchema(true);
             } else {
               setIsAutoSchema(false);
@@ -296,14 +360,15 @@ export function FocusKeywordFieldWidget({
             }
           }}
           style={{
-            padding: '0.2rem 0.5rem',
+            padding: "0.2rem 0.5rem",
             borderRadius: 4,
-            background: 'var(--color-kumo-surface, #141414)',
-            border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))',
-            color: 'var(--text-color-kumo-strong, #ffffff)',
-            fontSize: '0.6875rem',
-            outline: 'none',
-            cursor: 'pointer',
+            background: "var(--color-kumo-surface, #141414)",
+            border:
+              "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))",
+            color: "var(--text-color-kumo-strong, #ffffff)",
+            fontSize: "0.6875rem",
+            outline: "none",
+            cursor: "pointer",
           }}
         >
           <option value="auto">Auto (Inferred: {autoInferredType})</option>
@@ -321,7 +386,14 @@ export function FocusKeywordFieldWidget({
       </div>
 
       {/* Live Readability & SEO Metric Pills Bar */}
-      <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', alignItems: 'center' }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "0.375rem",
+          flexWrap: "wrap",
+          alignItems: "center",
+        }}
+      >
         <WidgetMetricBar
           readability={readability}
           altAudit={altAudit}
@@ -336,21 +408,28 @@ export function FocusKeywordFieldWidget({
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
           style={{
-            marginLeft: 'auto',
-            padding: '0.2rem 0.5rem',
+            marginLeft: "auto",
+            padding: "0.2rem 0.5rem",
             borderRadius: 4,
-            background: isExpanded ? 'var(--color-kumo-control, #2a2a2a)' : 'transparent',
-            border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))',
-            color: 'var(--text-color-kumo-strong, #ffffff)',
-            fontSize: '0.6875rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.25rem',
+            background: isExpanded
+              ? "var(--color-kumo-control, #2a2a2a)"
+              : "transparent",
+            border:
+              "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))",
+            color: "var(--text-color-kumo-strong, #ffffff)",
+            fontSize: "0.6875rem",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: "0.25rem",
           }}
         >
-          {isExpanded ? <IconChevronUp size={12} /> : <IconChevronDown size={12} />}
-          <span>{isExpanded ? 'Hide Studio' : 'WebABC Studio'}</span>
+          {isExpanded ? (
+            <IconChevronUp size={12} />
+          ) : (
+            <IconChevronDown size={12} />
+          )}
+          <span>{isExpanded ? "Hide Studio" : "WebABC Studio"}</span>
         </button>
       </div>
 

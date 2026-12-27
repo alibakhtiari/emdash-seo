@@ -1,10 +1,10 @@
-import * as React from 'react';
+import * as React from "react";
 import type {
   DetailedReadabilityReport,
   SentenceAnalysis,
   SentenceComplexWord,
-} from '../types.js';
-import { auditReadability } from '../engine/readability-auditor.js';
+} from "../types.js";
+import { auditReadability } from "../engine/readability-auditor.js";
 import {
   type FilterOptions,
   type LiveSentenceHighlighterProps,
@@ -13,10 +13,10 @@ import {
   getDifficultyLabel,
   generateSentenceSuggestion,
   tokenizeSentence,
-} from './highlighter-utils.js';
-import { SentenceDetailCard } from './SentenceDetailCard.js';
-import { ReadabilityMetricsBar } from './ReadabilityMetricsBar.js';
-import { IconTarget, IconEye } from '../admin/icons.js';
+} from "./highlighter-utils.js";
+import { SentenceDetailCard } from "./SentenceDetailCard.js";
+import { ReadabilityMetricsBar } from "./ReadabilityMetricsBar.js";
+import { IconTarget, IconEye } from "../admin/icons.js";
 
 export {
   type FilterOptions,
@@ -35,19 +35,23 @@ export {
  * dual-mode debounced textarea, filter toggles, focus mode, and live readability stat pills.
  */
 export function LiveSentenceHighlighter({
-  initialContent = '',
+  initialContent = "",
   content: controlledContent,
   onContentChange,
   report: controlledReport,
   showEditor = true,
-  defaultViewMode = 'split',
-  className = '',
+  defaultViewMode = "split",
+  className = "",
   style,
 }: LiveSentenceHighlighterProps) {
   const isControlled = controlledContent !== undefined;
-  const [localText, setLocalText] = React.useState(controlledContent ?? initialContent);
+  const [localText, setLocalText] = React.useState(
+    controlledContent ?? initialContent,
+  );
   const [debouncedText, setDebouncedText] = React.useState(localText);
-  const [viewMode, setViewMode] = React.useState<'split' | 'preview' | 'editor'>(defaultViewMode);
+  const [viewMode, setViewMode] = React.useState<
+    "split" | "preview" | "editor"
+  >(defaultViewMode);
 
   // Filters state
   const [focusMode, setFocusMode] = React.useState(false);
@@ -58,11 +62,18 @@ export function LiveSentenceHighlighter({
     complexWords: true,
   });
 
-  const [selectedSentenceIndex, setSelectedSentenceIndex] = React.useState<number | null>(null);
-  const [hoveredSentenceIndex, setHoveredSentenceIndex] = React.useState<number | null>(null);
-  const [hoveredComplexWord, setHoveredComplexWord] = React.useState<SentenceComplexWord | null>(null);
+  const [selectedSentenceIndex, setSelectedSentenceIndex] = React.useState<
+    number | null
+  >(null);
+  const [hoveredSentenceIndex, setHoveredSentenceIndex] = React.useState<
+    number | null
+  >(null);
+  const [hoveredComplexWord, setHoveredComplexWord] =
+    React.useState<SentenceComplexWord | null>(null);
 
-  const debounceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const debounceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   // Synchronize localText when controlledContent changes externally
   React.useEffect(() => {
@@ -107,7 +118,9 @@ export function LiveSentenceHighlighter({
 
   const activeSentenceIndex = hoveredSentenceIndex ?? selectedSentenceIndex;
   const activeSentence: SentenceAnalysis | undefined =
-    activeSentenceIndex !== null ? report.sentences[activeSentenceIndex] : undefined;
+    activeSentenceIndex !== null
+      ? report.sentences[activeSentenceIndex]
+      : undefined;
 
   const toggleAllHighlights = () => {
     if (focusMode) {
@@ -131,85 +144,127 @@ export function LiveSentenceHighlighter({
     <div
       className={className}
       style={{
-        fontFamily: 'inherit',
-        background: 'var(--color-kumo-base, #181818)',
+        fontFamily: "inherit",
+        background: "var(--color-kumo-base, #181818)",
         borderRadius: 8,
-        border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))',
-        color: 'var(--text-color-kumo-default, #ededed)',
-        padding: '1.25rem',
-        boxShadow: 'var(--color-kumo-shadow-drop, 0 1px 3px rgba(0,0,0,0.2))',
+        border: "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))",
+        color: "var(--text-color-kumo-default, #ededed)",
+        padding: "1.25rem",
+        boxShadow: "var(--color-kumo-shadow-drop, 0 1px 3px rgba(0,0,0,0.2))",
         ...style,
       }}
     >
       {/* Top Header & Readability Stat Badges */}
       <div
         style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
           gap: 12,
-          paddingBottom: '1rem',
-          borderBottom: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))',
-          marginBottom: '1rem',
+          paddingBottom: "1rem",
+          borderBottom:
+            "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))",
+          marginBottom: "1rem",
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-color-kumo-strong, #ffffff)' }}>
+          <h2
+            style={{
+              margin: 0,
+              fontSize: "1.125rem",
+              fontWeight: 700,
+              color: "var(--text-color-kumo-strong, #ffffff)",
+            }}
+          >
             Live Hemingway Readability Analyzer
           </h2>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--text-color-kumo-subtle, #a0a0a0)' }}>
-            Real-time sentence rhythm, cognitive load, and passive voice auditing (debounced 150ms).
+          <span
+            style={{
+              fontSize: "0.8125rem",
+              color: "var(--text-color-kumo-subtle, #a0a0a0)",
+            }}
+          >
+            Real-time sentence rhythm, cognitive load, and passive voice
+            auditing (debounced 150ms).
           </span>
         </div>
 
         {/* View Mode Switcher */}
         {showEditor && (
-          <div style={{ display: 'flex', gap: 4, background: 'var(--color-kumo-recessed, #141414)', padding: 3, borderRadius: 6, border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))' }}>
+          <div
+            style={{
+              display: "flex",
+              gap: 4,
+              background: "var(--color-kumo-recessed, #141414)",
+              padding: 3,
+              borderRadius: 6,
+              border:
+                "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))",
+            }}
+          >
             <button
               type="button"
-              onClick={() => setViewMode('split')}
+              onClick={() => setViewMode("split")}
               style={{
-                border: 'none',
-                background: viewMode === 'split' ? 'var(--color-kumo-contrast, #ffffff)' : 'transparent',
-                color: viewMode === 'split' ? 'var(--color-kumo-canvas, #000000)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
-                fontWeight: viewMode === 'split' ? 600 : 400,
-                fontSize: '0.75rem',
-                padding: '4px 10px',
+                border: "none",
+                background:
+                  viewMode === "split"
+                    ? "var(--color-kumo-contrast, #ffffff)"
+                    : "transparent",
+                color:
+                  viewMode === "split"
+                    ? "var(--color-kumo-canvas, #000000)"
+                    : "var(--text-color-kumo-subtle, #a0a0a0)",
+                fontWeight: viewMode === "split" ? 600 : 400,
+                fontSize: "0.75rem",
+                padding: "4px 10px",
                 borderRadius: 4,
-                cursor: 'pointer',
+                cursor: "pointer",
               }}
             >
               Side-by-Side
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('editor')}
+              onClick={() => setViewMode("editor")}
               style={{
-                border: 'none',
-                background: viewMode === 'editor' ? 'var(--color-kumo-contrast, #ffffff)' : 'transparent',
-                color: viewMode === 'editor' ? 'var(--color-kumo-canvas, #000000)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
-                fontWeight: viewMode === 'editor' ? 600 : 400,
-                fontSize: '0.75rem',
-                padding: '4px 10px',
+                border: "none",
+                background:
+                  viewMode === "editor"
+                    ? "var(--color-kumo-contrast, #ffffff)"
+                    : "transparent",
+                color:
+                  viewMode === "editor"
+                    ? "var(--color-kumo-canvas, #000000)"
+                    : "var(--text-color-kumo-subtle, #a0a0a0)",
+                fontWeight: viewMode === "editor" ? 600 : 400,
+                fontSize: "0.75rem",
+                padding: "4px 10px",
                 borderRadius: 4,
-                cursor: 'pointer',
+                cursor: "pointer",
               }}
             >
               Editor Only
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('preview')}
+              onClick={() => setViewMode("preview")}
               style={{
-                border: 'none',
-                background: viewMode === 'preview' ? 'var(--color-kumo-contrast, #ffffff)' : 'transparent',
-                color: viewMode === 'preview' ? 'var(--color-kumo-canvas, #000000)' : 'var(--text-color-kumo-subtle, #a0a0a0)',
-                fontWeight: viewMode === 'preview' ? 600 : 400,
-                fontSize: '0.75rem',
-                padding: '4px 10px',
+                border: "none",
+                background:
+                  viewMode === "preview"
+                    ? "var(--color-kumo-contrast, #ffffff)"
+                    : "transparent",
+                color:
+                  viewMode === "preview"
+                    ? "var(--color-kumo-canvas, #000000)"
+                    : "var(--text-color-kumo-subtle, #a0a0a0)",
+                fontWeight: viewMode === "preview" ? 600 : 400,
+                fontSize: "0.75rem",
+                padding: "4px 10px",
                 borderRadius: 4,
-                cursor: 'pointer',
+                cursor: "pointer",
               }}
             >
               Highlights Only
@@ -224,32 +279,37 @@ export function LiveSentenceHighlighter({
       {/* Filter Toggles & Focus Mode Bar */}
       <div
         style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
           gap: 12,
-          padding: '0.625rem 0.75rem',
-          background: 'var(--color-kumo-recessed, #141414)',
-          border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.08))',
+          padding: "0.625rem 0.75rem",
+          background: "var(--color-kumo-recessed, #141414)",
+          border: "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.08))",
           borderRadius: 6,
-          marginBottom: '1rem',
-          fontSize: '0.8125rem',
+          marginBottom: "1rem",
+          fontSize: "0.8125rem",
         }}
       >
         <button
           type="button"
           onClick={toggleAllHighlights}
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            background: focusMode ? 'var(--color-kumo-brand, #f6821f)' : 'var(--color-kumo-tint, #262626)',
-            color: focusMode ? '#ffffff' : 'var(--text-color-kumo-default, #ededed)',
-            border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.12))',
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "0.35rem",
+            background: focusMode
+              ? "var(--color-kumo-brand, #f6821f)"
+              : "var(--color-kumo-tint, #262626)",
+            color: focusMode
+              ? "#ffffff"
+              : "var(--text-color-kumo-default, #ededed)",
+            border:
+              "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.12))",
             borderRadius: 4,
-            padding: '3px 8px',
-            cursor: 'pointer',
-            fontSize: '0.75rem',
+            padding: "3px 8px",
+            cursor: "pointer",
+            fontSize: "0.75rem",
             fontWeight: 600,
           }}
         >
@@ -266,22 +326,34 @@ export function LiveSentenceHighlighter({
           )}
         </button>
 
-        <span style={{ color: 'var(--color-kumo-line, rgba(255, 255, 255, 0.2))' }}>|</span>
+        <span
+          style={{ color: "var(--color-kumo-line, rgba(255, 255, 255, 0.2))" }}
+        >
+          |
+        </span>
 
         {/* Hard Sentences Checkbox */}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: 'var(--text-color-kumo-default, #ededed)' }}>
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            cursor: "pointer",
+            color: "var(--text-color-kumo-default, #ededed)",
+          }}
+        >
           <input
             type="checkbox"
             checked={filters.hardSentences}
-            onChange={() => handleFilterToggle('hardSentences')}
+            onChange={() => handleFilterToggle("hardSentences")}
           />
           <span
             style={{
-              background: '#fef08a',
-              color: '#854d0e',
-              padding: '1px 6px',
+              background: "#fef08a",
+              color: "#854d0e",
+              padding: "1px 6px",
               borderRadius: 3,
-              fontSize: '0.75rem',
+              fontSize: "0.75rem",
               fontWeight: 600,
             }}
           >
@@ -290,19 +362,27 @@ export function LiveSentenceHighlighter({
         </label>
 
         {/* Very Hard Sentences Checkbox */}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: 'var(--text-color-kumo-default, #ededed)' }}>
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            cursor: "pointer",
+            color: "var(--text-color-kumo-default, #ededed)",
+          }}
+        >
           <input
             type="checkbox"
             checked={filters.veryHardSentences}
-            onChange={() => handleFilterToggle('veryHardSentences')}
+            onChange={() => handleFilterToggle("veryHardSentences")}
           />
           <span
             style={{
-              background: '#fecaca',
-              color: '#991b1b',
-              padding: '1px 6px',
+              background: "#fecaca",
+              color: "#991b1b",
+              padding: "1px 6px",
               borderRadius: 3,
-              fontSize: '0.75rem',
+              fontSize: "0.75rem",
               fontWeight: 600,
             }}
           >
@@ -311,19 +391,27 @@ export function LiveSentenceHighlighter({
         </label>
 
         {/* Passive Voice Checkbox */}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: 'var(--text-color-kumo-default, #ededed)' }}>
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            cursor: "pointer",
+            color: "var(--text-color-kumo-default, #ededed)",
+          }}
+        >
           <input
             type="checkbox"
             checked={filters.passiveVoice}
-            onChange={() => handleFilterToggle('passiveVoice')}
+            onChange={() => handleFilterToggle("passiveVoice")}
           />
           <span
             style={{
-              textDecoration: 'underline dotted #6366f1',
-              textDecorationThickness: '2px',
-              color: 'var(--text-color-kumo-info, #818cf8)',
+              textDecoration: "underline dotted #6366f1",
+              textDecorationThickness: "2px",
+              color: "var(--text-color-kumo-info, #818cf8)",
               fontWeight: 600,
-              fontSize: '0.75rem',
+              fontSize: "0.75rem",
             }}
           >
             Passive Voice ({report.passiveVoiceCount})
@@ -331,19 +419,27 @@ export function LiveSentenceHighlighter({
         </label>
 
         {/* Complex Words Checkbox */}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: 'var(--text-color-kumo-default, #ededed)' }}>
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            cursor: "pointer",
+            color: "var(--text-color-kumo-default, #ededed)",
+          }}
+        >
           <input
             type="checkbox"
             checked={filters.complexWords}
-            onChange={() => handleFilterToggle('complexWords')}
+            onChange={() => handleFilterToggle("complexWords")}
           />
           <span
             style={{
-              textDecoration: 'underline wavy #06b6d4',
-              textDecorationThickness: '2px',
-              color: '#38bdf8',
+              textDecoration: "underline wavy #06b6d4",
+              textDecorationThickness: "2px",
+              color: "#38bdf8",
               fontWeight: 600,
-              fontSize: '0.75rem',
+              fontSize: "0.75rem",
             }}
           >
             Complex Words ({report.complexWordsCount})
@@ -354,24 +450,23 @@ export function LiveSentenceHighlighter({
       {/* Main Content Workspace: Editor & Live Highlighted Preview */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns:
-            viewMode === 'split' ? '1fr 1fr' : '1fr',
+          display: "grid",
+          gridTemplateColumns: viewMode === "split" ? "1fr 1fr" : "1fr",
           gap: 16,
           minHeight: 260,
         }}
       >
         {/* Editable Mode Textarea */}
-        {showEditor && (viewMode === 'split' || viewMode === 'editor') && (
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {showEditor && (viewMode === "split" || viewMode === "editor") && (
+          <div style={{ display: "flex", flexDirection: "column" }}>
             <div
               style={{
-                fontSize: '0.75rem',
+                fontSize: "0.75rem",
                 fontWeight: 600,
-                color: 'var(--text-color-kumo-subtle, #a0a0a0)',
+                color: "var(--text-color-kumo-subtle, #a0a0a0)",
                 marginBottom: 6,
-                display: 'flex',
-                justifyContent: 'space-between',
+                display: "flex",
+                justifyContent: "space-between",
               }}
             >
               <span>DRAFT CONTENT (TYPE TO AUDIT)</span>
@@ -383,36 +478,38 @@ export function LiveSentenceHighlighter({
               placeholder="Paste or write draft article content here. The sentence highlighter will analyze readability in real time..."
               rows={12}
               style={{
-                width: '100%',
+                width: "100%",
                 flex: 1,
                 minHeight: 260,
-                padding: '0.875rem',
+                padding: "0.875rem",
                 borderRadius: 6,
-                border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))',
-                background: 'var(--color-kumo-control, var(--color-kumo-recessed, #141414))',
-                color: 'var(--text-color-kumo-default, #ededed)',
-                fontSize: '0.9375rem',
+                border:
+                  "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))",
+                background:
+                  "var(--color-kumo-control, var(--color-kumo-recessed, #141414))",
+                color: "var(--text-color-kumo-default, #ededed)",
+                fontSize: "0.9375rem",
                 lineHeight: 1.6,
-                fontFamily: 'inherit',
-                resize: 'vertical',
-                boxSizing: 'border-box',
-                outline: 'none',
+                fontFamily: "inherit",
+                resize: "vertical",
+                boxSizing: "border-box",
+                outline: "none",
               }}
             />
           </div>
         )}
 
         {/* Hemingway Highlighted Preview Container */}
-        {(viewMode === 'split' || viewMode === 'preview') && (
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {(viewMode === "split" || viewMode === "preview") && (
+          <div style={{ display: "flex", flexDirection: "column" }}>
             <div
               style={{
-                fontSize: '0.75rem',
+                fontSize: "0.75rem",
                 fontWeight: 600,
-                color: 'var(--text-color-kumo-subtle, #a0a0a0)',
+                color: "var(--text-color-kumo-subtle, #a0a0a0)",
                 marginBottom: 6,
-                display: 'flex',
-                justifyContent: 'space-between',
+                display: "flex",
+                justifyContent: "space-between",
               }}
             >
               <span>LIVE HIGHLIGHTED PREVIEW</span>
@@ -423,20 +520,28 @@ export function LiveSentenceHighlighter({
               style={{
                 flex: 1,
                 minHeight: 260,
-                padding: '0.875rem',
+                padding: "0.875rem",
                 borderRadius: 6,
-                border: '1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))',
-                background: 'var(--color-kumo-recessed, #141414)',
-                color: 'var(--text-color-kumo-default, #ededed)',
-                fontSize: '0.9375rem',
+                border:
+                  "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.15))",
+                background: "var(--color-kumo-recessed, #141414)",
+                color: "var(--text-color-kumo-default, #ededed)",
+                fontSize: "0.9375rem",
                 lineHeight: 1.7,
-                overflowY: 'auto',
-                boxSizing: 'border-box',
+                overflowY: "auto",
+                boxSizing: "border-box",
               }}
             >
               {report.sentences.length === 0 ? (
-                <div style={{ color: 'var(--text-color-kumo-placeholder, #666)', fontStyle: 'italic', padding: '1rem 0' }}>
-                  No sentences detected yet. Start typing to see live Hemingway-style highlights!
+                <div
+                  style={{
+                    color: "var(--text-color-kumo-placeholder, #666)",
+                    fontStyle: "italic",
+                    padding: "1rem 0",
+                  }}
+                >
+                  No sentences detected yet. Start typing to see live
+                  Hemingway-style highlights!
                 </div>
               ) : (
                 report.sentences.map((sent, index) => {
@@ -445,13 +550,17 @@ export function LiveSentenceHighlighter({
                     sent,
                     filters,
                     focusMode,
-                    isSelected
+                    isSelected,
                   );
 
                   return (
                     <span
                       key={`sentence-${sent.startIndex}-${index}`}
-                      onClick={() => setSelectedSentenceIndex(index === selectedSentenceIndex ? null : index)}
+                      onClick={() =>
+                        setSelectedSentenceIndex(
+                          index === selectedSentenceIndex ? null : index,
+                        )
+                      }
                       onMouseEnter={() => setHoveredSentenceIndex(index)}
                       onMouseLeave={() => setHoveredSentenceIndex(null)}
                       style={sentenceStyle}
@@ -460,9 +569,8 @@ export function LiveSentenceHighlighter({
                         sent.text,
                         sent.complexWords,
                         filters.complexWords,
-                        setHoveredComplexWord
-                      )}
-                      {' '}
+                        setHoveredComplexWord,
+                      )}{" "}
                     </span>
                   );
                 })

@@ -4,46 +4,109 @@
  */
 
 const FIX_LOCALES: Record<string, string> = {
-  ca: 'ca_ES',
-  en: 'en_GB',
-  el: 'el_GR',
-  et: 'et_EE',
-  ja: 'ja_JP',
-  sq: 'sq_AL',
-  uk: 'uk_UA',
-  vi: 'vi_VN',
-  zh: 'zh_CN',
-  fa: 'fa_IR',
-  ar: 'ar_AR',
-  da: 'da_DK',
-  de: 'de_DE',
-  es: 'es_ES',
-  fi: 'fi_FI',
-  fr: 'fr_FR',
-  he: 'he_IL',
-  hi: 'hi_IN',
-  it: 'it_IT',
-  ko: 'ko_KR',
-  nl: 'nl_NL',
-  no: 'nb_NO',
-  pl: 'pl_PL',
-  pt: 'pt_PT',
-  ru: 'ru_RU',
-  sv: 'sv_SE',
-  tr: 'tr_TR',
+  ca: "ca_ES",
+  en: "en_GB",
+  el: "el_GR",
+  et: "et_EE",
+  ja: "ja_JP",
+  sq: "sq_AL",
+  uk: "uk_UA",
+  vi: "vi_VN",
+  zh: "zh_CN",
+  fa: "fa_IR",
+  ar: "ar_AR",
+  da: "da_DK",
+  de: "de_DE",
+  es: "es_ES",
+  fi: "fi_FI",
+  fr: "fr_FR",
+  he: "he_IL",
+  hi: "hi_IN",
+  it: "it_IT",
+  ko: "ko_KR",
+  nl: "nl_NL",
+  no: "nb_NO",
+  pl: "pl_PL",
+  pt: "pt_PT",
+  ru: "ru_RU",
+  sv: "sv_SE",
+  tr: "tr_TR",
 };
 
 const VALID_LOCALES = new Set([
-  'af_ZA', 'ar_AR', 'bg_BG', 'bn_IN', 'bs_BA', 'ca_ES', 'cs_CZ', 'cy_GB',
-  'da_DK', 'de_DE', 'el_GR', 'en_GB', 'en_PI', 'en_UD', 'en_US', 'es_ES',
-  'es_LA', 'es_MX', 'et_EE', 'eu_ES', 'fa_IR', 'fi_FI', 'fo_FO', 'fr_CA',
-  'fr_FR', 'fy_NL', 'ga_IE', 'gl_ES', 'he_IL', 'hi_IN', 'hr_HR', 'hu_HU',
-  'hy_AM', 'id_ID', 'is_IS', 'it_IT', 'ja_JP', 'ka_GE', 'km_KH', 'ko_KR',
-  'ku_TR', 'la_VA', 'lt_LT', 'lv_LV', 'mk_MK', 'ml_IN', 'ms_MY', 'nb_NO',
-  'nl_BE', 'nl_NL', 'nn_NO', 'pa_IN', 'pl_PL', 'pt_BR', 'pt_PT', 'ro_RO',
-  'ru_RU', 'sk_SK', 'sl_SI', 'sq_AL', 'sr_RS', 'sv_SE', 'sw_KE', 'ta_IN',
-  'te_IN', 'th_TH', 'tr_TR', 'uk_UA', 'ur_PK', 'vi_VN', 'zh_CN', 'zh_HK',
-  'zh_TW',
+  "af_ZA",
+  "ar_AR",
+  "bg_BG",
+  "bn_IN",
+  "bs_BA",
+  "ca_ES",
+  "cs_CZ",
+  "cy_GB",
+  "da_DK",
+  "de_DE",
+  "el_GR",
+  "en_GB",
+  "en_PI",
+  "en_UD",
+  "en_US",
+  "es_ES",
+  "es_LA",
+  "es_MX",
+  "et_EE",
+  "eu_ES",
+  "fa_IR",
+  "fi_FI",
+  "fo_FO",
+  "fr_CA",
+  "fr_FR",
+  "fy_NL",
+  "ga_IE",
+  "gl_ES",
+  "he_IL",
+  "hi_IN",
+  "hr_HR",
+  "hu_HU",
+  "hy_AM",
+  "id_ID",
+  "is_IS",
+  "it_IT",
+  "ja_JP",
+  "ka_GE",
+  "km_KH",
+  "ko_KR",
+  "ku_TR",
+  "la_VA",
+  "lt_LT",
+  "lv_LV",
+  "mk_MK",
+  "ml_IN",
+  "ms_MY",
+  "nb_NO",
+  "nl_BE",
+  "nl_NL",
+  "nn_NO",
+  "pa_IN",
+  "pl_PL",
+  "pt_BR",
+  "pt_PT",
+  "ro_RO",
+  "ru_RU",
+  "sk_SK",
+  "sl_SI",
+  "sq_AL",
+  "sr_RS",
+  "sv_SE",
+  "sw_KE",
+  "ta_IN",
+  "te_IN",
+  "th_TH",
+  "tr_TR",
+  "uk_UA",
+  "ur_PK",
+  "vi_VN",
+  "zh_CN",
+  "zh_HK",
+  "zh_TW",
 ]);
 
 /**
@@ -51,15 +114,15 @@ const VALID_LOCALES = new Set([
  * E.g. "en" -> "en_US", "en-gb" -> "en_GB", "fr-ca" -> "fr_CA".
  */
 export function normalizeOgLocale(locale?: string): string {
-  if (!locale) return 'en_GB';
+  if (!locale) return "en_GB";
 
   const clean = locale.trim().toLowerCase();
   if (FIX_LOCALES[clean]) return FIX_LOCALES[clean];
 
   // Convert hyphens to underscores
-  let normalized = clean.replace('-', '_');
+  let normalized = clean.replace("-", "_");
   if (normalized.length === 2) {
-    normalized = normalized.toLowerCase() + '_' + normalized.toUpperCase();
+    normalized = normalized.toLowerCase() + "_" + normalized.toUpperCase();
   }
 
   // Exact match in valid locales
@@ -73,7 +136,7 @@ export function normalizeOgLocale(locale?: string): string {
   const lang = clean.slice(0, 2);
   if (FIX_LOCALES[lang]) return FIX_LOCALES[lang];
 
-  return 'en_GB';
+  return "en_GB";
 }
 
 /**
@@ -83,15 +146,17 @@ export function normalizeOgLocale(locale?: string): string {
 export function cleanOgTitle(
   title: string,
   siteName?: string,
-  separator?: string
+  separator?: string,
 ): string {
-  if (!title) return siteName || '';
+  if (!title) return siteName || "";
   if (!siteName) return title;
 
   let cleaned = title.trim();
 
   // Strip separator + siteName (e.g. "My Page | ACME" or "My Page — ACME")
-  const separators = separator ? [separator, ' | ', ' — ', ' - ', ' · '] : [' | ', ' — ', ' - ', ' · '];
+  const separators = separator
+    ? [separator, " | ", " — ", " - ", " · "]
+    : [" | ", " — ", " - ", " · "];
   for (const sep of separators) {
     const suffix = `${sep}${siteName}`.toLowerCase();
     if (cleaned.toLowerCase().endsWith(suffix)) {
@@ -101,9 +166,12 @@ export function cleanOgTitle(
   }
 
   // Also check if ends with bare siteName
-  if (cleaned.toLowerCase().endsWith(siteName.toLowerCase()) && cleaned.length > siteName.length) {
+  if (
+    cleaned.toLowerCase().endsWith(siteName.toLowerCase()) &&
+    cleaned.length > siteName.length
+  ) {
     cleaned = cleaned.slice(0, cleaned.length - siteName.length).trim();
-    cleaned = cleaned.replace(/[\s|—\-·]+$/, '').trim();
+    cleaned = cleaned.replace(/[\s|—\-·]+$/, "").trim();
   }
 
   return cleaned || siteName;
@@ -117,7 +185,7 @@ export interface RobotsOptions {
   maxSnippet?: number | string;
   noImageIndex?: boolean;
   noTranslate?: boolean;
-  maxImagePreview?: 'none' | 'standard' | 'large';
+  maxImagePreview?: "none" | "standard" | "large";
   maxVideoPreview?: number | string;
   indexIfEmbedded?: boolean;
   unavailableAfter?: string;
@@ -148,24 +216,28 @@ export function generateRobotsDirective(options: RobotsOptions): string | null {
     maxSnippet,
     noImageIndex = false,
     noTranslate = false,
-    maxImagePreview = 'large',
+    maxImagePreview = "large",
     maxVideoPreview,
     indexIfEmbedded = false,
     unavailableAfter,
-    path = '',
+    path = "",
     archiveNoindex,
   } = options;
 
   // 404 pages should omit robots directives
-  if (path === '/404' || path.endsWith('/404') || path.endsWith('/404/')) {
+  if (path === "/404" || path.endsWith("/404") || path.endsWith("/404/")) {
     return null;
   }
 
-  const isSearch = path === '/search' || path.startsWith('/search/') || path.startsWith('/search?');
-  const isAuthor = path.startsWith('/author/') || path.includes('/author/');
-  const isDate = /\/\d{4}\//.test(path) || path.includes('/date/');
-  const isCategory = path.startsWith('/category/') || path.startsWith('/categories/');
-  const isTag = path.startsWith('/tag/') || path.startsWith('/tags/');
+  const isSearch =
+    path === "/search" ||
+    path.startsWith("/search/") ||
+    path.startsWith("/search?");
+  const isAuthor = path.startsWith("/author/") || path.includes("/author/");
+  const isDate = /\/\d{4}\//.test(path) || path.includes("/date/");
+  const isCategory =
+    path.startsWith("/category/") || path.startsWith("/categories/");
+  const isTag = path.startsWith("/tag/") || path.startsWith("/tags/");
   const isPaginated = /\/page\/\d+/.test(path) || /[?&]paged=\d+/.test(path);
 
   const archiveHit =
@@ -181,34 +253,35 @@ export function generateRobotsDirective(options: RobotsOptions): string | null {
   const directives: string[] = [];
 
   if (shouldNoIndex) {
-    directives.push('noindex');
-    directives.push(noFollow ? 'nofollow' : 'follow');
-    if (indexIfEmbedded) directives.push('indexifembedded');
+    directives.push("noindex");
+    directives.push(noFollow ? "nofollow" : "follow");
+    if (indexIfEmbedded) directives.push("indexifembedded");
   } else {
-    directives.push('index');
-    directives.push(noFollow ? 'nofollow' : 'follow');
+    directives.push("index");
+    directives.push(noFollow ? "nofollow" : "follow");
   }
 
-  if (noArchive) directives.push('noarchive');
-  const videoPreviewVal = maxVideoPreview !== undefined ? String(maxVideoPreview) : '-1';
+  if (noArchive) directives.push("noarchive");
+  const videoPreviewVal =
+    maxVideoPreview !== undefined ? String(maxVideoPreview) : "-1";
   if (noSnippet) {
-    directives.push('nosnippet');
+    directives.push("nosnippet");
   } else if (maxSnippet !== undefined) {
     directives.push(`max-snippet:${maxSnippet}`);
     directives.push(`max-image-preview:${maxImagePreview}`);
     directives.push(`max-video-preview:${videoPreviewVal}`);
   } else {
-    directives.push('max-snippet:-1');
+    directives.push("max-snippet:-1");
     directives.push(`max-image-preview:${maxImagePreview}`);
     directives.push(`max-video-preview:${videoPreviewVal}`);
   }
-  if (noImageIndex) directives.push('noimageindex');
-  if (noTranslate) directives.push('notranslate');
+  if (noImageIndex) directives.push("noimageindex");
+  if (noTranslate) directives.push("notranslate");
   if (unavailableAfter && unavailableAfter.trim()) {
     directives.push(`unavailable_after:${unavailableAfter.trim()}`);
   }
 
-  return directives.join(', ');
+  return directives.join(", ");
 }
 
 export interface ExtractedTaxonomy {
@@ -223,10 +296,14 @@ export function extractTaxonomyTerms(entryData: any): ExtractedTaxonomy {
   const result: ExtractedTaxonomy = { keywords: [] };
   if (!entryData) return result;
 
-  const termsMap = entryData.terms as Record<string, Array<{ name?: string }>> | undefined;
-  if (!termsMap || typeof termsMap !== 'object') {
+  const termsMap = entryData.terms as
+    Record<string, Array<{ name?: string }>> | undefined;
+  if (!termsMap || typeof termsMap !== "object") {
     if (entryData.category) {
-      result.articleSection = typeof entryData.category === 'string' ? entryData.category : entryData.category.name;
+      result.articleSection =
+        typeof entryData.category === "string"
+          ? entryData.category
+          : entryData.category.name;
     }
     return result;
   }
@@ -236,20 +313,28 @@ export function extractTaxonomyTerms(entryData: any): ExtractedTaxonomy {
 
   // Keywords come from tags only; category terms are excluded to keep
   // articleSection distinct from keywords.
-  const tagKeys = Object.keys(termsMap).filter((k) => /^(post_?tag|tags?)/i.test(k));
-  const keywordTerms = tagKeys.length > 0
-    ? tagKeys.flatMap((k) => termsMap[k])
-    : Object.entries(termsMap)
-        .filter(([k]) => k !== categoryKey)
-        .flatMap(([, v]) => v);
+  const tagKeys = Object.keys(termsMap).filter((k) =>
+    /^(post_?tag|tags?)/i.test(k),
+  );
+  const keywordTerms =
+    tagKeys.length > 0
+      ? tagKeys.flatMap((k) => termsMap[k])
+      : Object.entries(termsMap)
+          .filter(([k]) => k !== categoryKey)
+          .flatMap(([, v]) => v);
   result.keywords = keywordTerms
     .map((t) => t?.name)
-    .filter((name): name is string => typeof name === 'string' && name.length > 0);
+    .filter(
+      (name): name is string => typeof name === "string" && name.length > 0,
+    );
 
   if (categoryKey && termsMap[categoryKey]?.[0]?.name) {
     result.articleSection = termsMap[categoryKey][0].name;
   } else if (entryData.category) {
-    result.articleSection = typeof entryData.category === 'string' ? entryData.category : entryData.category.name;
+    result.articleSection =
+      typeof entryData.category === "string"
+        ? entryData.category
+        : entryData.category.name;
   }
 
   return result;
@@ -263,13 +348,13 @@ export function extractTaxonomyTerms(entryData: any): ExtractedTaxonomy {
 export function pickTemplate(
   templates: Partial<Record<string, string>> | undefined,
   key: string,
-  fallback?: string
+  fallback?: string,
 ): string | undefined {
   const direct = templates?.[key];
-  if (typeof direct === 'string' && direct.length > 0) return direct;
-  if (key === 'authorArchive' || key === 'dateArchive' || key === 'paginated') {
-    const generic = templates?.['archive'];
-    if (typeof generic === 'string' && generic.length > 0) return generic;
+  if (typeof direct === "string" && direct.length > 0) return direct;
+  if (key === "authorArchive" || key === "dateArchive" || key === "paginated") {
+    const generic = templates?.["archive"];
+    if (typeof generic === "string" && generic.length > 0) return generic;
   }
   return fallback;
 }
@@ -277,21 +362,45 @@ export function pickTemplate(
 /**
  * Derive a SeoTemplateKey from collection slug and/or URL path.
  */
-export function templateKeyFor(collection?: string, path = '', is404 = false): string {
-  if (is404 || path === '/404' || path.endsWith('/404') || path.endsWith('/404/')) return '404';
-  if (/\/page\/\d+/.test(path) || /[?&](paged|page)=\d+/.test(path)) return 'paginated';
-  if (path === '/search' || path.startsWith('/search/') || path.startsWith('/search?') || path.includes('/search?')) return 'search';
-  if (path.startsWith('/categor')) return 'category';
-  if (path.startsWith('/tag')) return 'tag';
-  if (path.includes('/author/')) return 'authorArchive';
-  if (/\/\d{4}\//.test(path) || path.includes('/date/')) return 'dateArchive';
-  const c = (collection || '').toLowerCase();
-  if (c === 'posts' || c === 'post' || c === 'blog' || c === 'articles' || c === 'article') return 'post';
-  if (c === 'pages' || c === 'page') return 'page';
-  if (c === 'products' || c === 'product') return 'product';
-  if (c === 'categories' || c === 'category') return 'category';
-  if (c === 'tags' || c === 'tag') return 'tag';
-  return c || 'post';
+export function templateKeyFor(
+  collection?: string,
+  path = "",
+  is404 = false,
+): string {
+  if (
+    is404 ||
+    path === "/404" ||
+    path.endsWith("/404") ||
+    path.endsWith("/404/")
+  )
+    return "404";
+  if (/\/page\/\d+/.test(path) || /[?&](paged|page)=\d+/.test(path))
+    return "paginated";
+  if (
+    path === "/search" ||
+    path.startsWith("/search/") ||
+    path.startsWith("/search?") ||
+    path.includes("/search?")
+  )
+    return "search";
+  if (path.startsWith("/categor")) return "category";
+  if (path.startsWith("/tag")) return "tag";
+  if (path.includes("/author/")) return "authorArchive";
+  if (/\/\d{4}\//.test(path) || path.includes("/date/")) return "dateArchive";
+  const c = (collection || "").toLowerCase();
+  if (
+    c === "posts" ||
+    c === "post" ||
+    c === "blog" ||
+    c === "articles" ||
+    c === "article"
+  )
+    return "post";
+  if (c === "pages" || c === "page") return "page";
+  if (c === "products" || c === "product") return "product";
+  if (c === "categories" || c === "category") return "category";
+  if (c === "tags" || c === "tag") return "tag";
+  return c || "post";
 }
 
 /** Parse archive page number from /page/N or ?paged=N (?page=N); defaults to 1. */
@@ -311,14 +420,14 @@ export function getPagedNumber(path: string): number {
 
 /** Strip /page/N (and query/fragment) from a path, normalizing trailing slash. */
 export function stripPageParam(path: string): string {
-  const bare = path.split(/[?#]/)[0].replace(/\/page\/\d+\/?$/, '');
-  if (!bare || bare === '') return '/';
-  return bare.endsWith('/') ? bare : `${bare}/`;
+  const bare = path.split(/[?#]/)[0].replace(/\/page\/\d+\/?$/, "");
+  if (!bare || bare === "") return "/";
+  return bare.endsWith("/") ? bare : `${bare}/`;
 }
 
 /** Build a paginated archive path from a base path (page 1 returns the base). */
 export function buildPagedPath(basePath: string, page: number): string {
   const root = stripPageParam(basePath);
   if (page <= 1) return root;
-  return `${root.replace(/\/+$/, '')}/page/${Math.floor(page)}/`;
+  return `${root.replace(/\/+$/, "")}/page/${Math.floor(page)}/`;
 }

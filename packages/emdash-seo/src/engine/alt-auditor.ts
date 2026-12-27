@@ -11,7 +11,11 @@
  * - Decorative images: Correctly identifies role="presentation", role="none", aria-hidden="true"
  */
 
-import type { AltAuditReport, ImageAltAuditItem, AltIssueType } from '../types.js';
+import type {
+  AltAuditReport,
+  ImageAltAuditItem,
+  AltIssueType,
+} from "../types.js";
 
 export interface AltAuditorOptions {
   targetKeywords?: string[];
@@ -21,7 +25,7 @@ export interface AltAuditorOptions {
  * Escapes regex special characters.
  */
 function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /**
@@ -54,7 +58,9 @@ function isFilenameAlt(alt: string): boolean {
  */
 function isRedundantAlt(alt: string): boolean {
   const trimmed = alt.trim();
-  return /^(?:(?:an?|the)\s+)?(?:image|photo|picture|graphic|icon|illustration)\s+of\b/i.test(trimmed);
+  return /^(?:(?:an?|the)\s+)?(?:image|photo|picture|graphic|icon|illustration)\s+of\b/i.test(
+    trimmed,
+  );
 }
 
 /**
@@ -67,7 +73,7 @@ function hasKeywordStuffing(alt: string, targetKeywords: string[]): boolean {
     const cleanKw = kw.trim().toLowerCase();
     if (cleanKw.length < 3) continue;
 
-    const pattern = new RegExp(`\\b${escapeRegex(cleanKw)}\\b`, 'gi');
+    const pattern = new RegExp(`\\b${escapeRegex(cleanKw)}\\b`, "gi");
     const matches = lowerAlt.match(pattern);
     if (matches && matches.length >= 2) {
       return true;
@@ -101,22 +107,32 @@ function extractImagesFromContent(content: string): RawParsedImage[] {
     const attrs = match[1];
 
     // Extract src
-    const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-    const src = srcMatch ? srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? '' : '';
+    const srcMatch = attrs.match(
+      /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
+    );
+    const src = srcMatch
+      ? (srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? "")
+      : "";
 
     // Extract alt attribute
     const hasAltAttr = /\balt\b/i.test(attrs);
-    let altValue = '';
+    let altValue = "";
     if (hasAltAttr) {
-      const altMatch = attrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      const altMatch = attrs.match(
+        /\balt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
+      );
       if (altMatch) {
-        altValue = altMatch[1] ?? altMatch[2] ?? altMatch[3] ?? '';
+        altValue = altMatch[1] ?? altMatch[2] ?? altMatch[3] ?? "";
       }
     }
 
     // Check decorative indicators
-    const isPresentation = /\brole\s*=\s*["'](?:presentation|none)["']/i.test(attrs);
-    const isAriaHidden = /\baria-hidden\s*=\s*["']true["']/i.test(attrs) || /\baria-hidden\b/i.test(attrs);
+    const isPresentation = /\brole\s*=\s*["'](?:presentation|none)["']/i.test(
+      attrs,
+    );
+    const isAriaHidden =
+      /\baria-hidden\s*=\s*["']true["']/i.test(attrs) ||
+      /\baria-hidden\b/i.test(attrs);
     const isDecorative = isPresentation || isAriaHidden;
 
     images.push({
@@ -147,7 +163,10 @@ function extractImagesFromContent(content: string): RawParsedImage[] {
 /**
  * Audits all images in HTML / Markdown content according to accessibility and SEO rules.
  */
-export function auditImageAlts(content: string, options: AltAuditorOptions = {}): AltAuditReport {
+export function auditImageAlts(
+  content: string,
+  options: AltAuditorOptions = {},
+): AltAuditReport {
   const targetKeywords = (options.targetKeywords || []).filter(Boolean);
   const rawImages = extractImagesFromContent(content);
 
@@ -171,56 +190,77 @@ export function auditImageAlts(content: string, options: AltAuditorOptions = {})
 
     // 1. Missing alt attribute completely
     if (!img.hasAlt) {
-      issues.push('alt_missing');
-      suggestions.push('Add an alt attribute describing the image for accessibility and search engines.');
+      issues.push("alt_missing");
+      suggestions.push(
+        "Add an alt attribute describing the image for accessibility and search engines.",
+      );
       missingCount++;
     }
     // 2. Empty alt text without decorative indicator
     else if (charCount === 0 && !img.isDecorative) {
-      issues.push('alt_empty');
-      suggestions.push('Provide descriptive alt text or mark decorative images with role="presentation".');
+      issues.push("alt_empty");
+      suggestions.push(
+        'Provide descriptive alt text or mark decorative images with role="presentation".',
+      );
       emptyCount++;
     }
     // If not missing or non-decorative empty, evaluate content rules
     else if (charCount > 0 && !img.isDecorative) {
       // 3. Filename as alt text
       if (isFilenameAlt(trimmedAlt)) {
-        issues.push('alt_filename');
-        suggestions.push('Replace filename with human-readable description of what the image shows.');
+        issues.push("alt_filename");
+        suggestions.push(
+          "Replace filename with human-readable description of what the image shows.",
+        );
       }
 
       // 4. Redundant prefixes ("image of", "photo of")
       if (isRedundantAlt(trimmedAlt)) {
-        issues.push('alt_redundant');
-        suggestions.push('Remove redundant prefix ("image of", "photo of") and describe the subject directly.');
+        issues.push("alt_redundant");
+        suggestions.push(
+          'Remove redundant prefix ("image of", "photo of") and describe the subject directly.',
+        );
       }
 
       // 5. Length checks (< 5 or > 125 chars)
       if (charCount < 5) {
-        issues.push('alt_length');
-        suggestions.push('Alt text is too short (< 5 characters). Expand with meaningful context.');
+        issues.push("alt_length");
+        suggestions.push(
+          "Alt text is too short (< 5 characters). Expand with meaningful context.",
+        );
       } else if (charCount > 125) {
-        issues.push('alt_length');
-        suggestions.push('Alt text is too long (> 125 characters). Keep alt text concise and move lengthy explanations to page copy.');
+        issues.push("alt_length");
+        suggestions.push(
+          "Alt text is too long (> 125 characters). Keep alt text concise and move lengthy explanations to page copy.",
+        );
       }
 
       // 6. Keyword stuffing
-      if (targetKeywords.length > 0 && hasKeywordStuffing(trimmedAlt, targetKeywords)) {
-        issues.push('alt_kw_stuffing');
-        suggestions.push('Avoid repeating target keywords in image alt text. Describe visual content naturally.');
+      if (
+        targetKeywords.length > 0 &&
+        hasKeywordStuffing(trimmedAlt, targetKeywords)
+      ) {
+        issues.push("alt_kw_stuffing");
+        suggestions.push(
+          "Avoid repeating target keywords in image alt text. Describe visual content naturally.",
+        );
       }
     }
 
     // Determine status
-    let status: ImageAltAuditItem['status'];
-    if (issues.includes('alt_missing') || issues.includes('alt_empty') || issues.includes('alt_kw_stuffing')) {
-      status = 'critical';
+    let status: ImageAltAuditItem["status"];
+    if (
+      issues.includes("alt_missing") ||
+      issues.includes("alt_empty") ||
+      issues.includes("alt_kw_stuffing")
+    ) {
+      status = "critical";
       criticalCount++;
     } else if (issues.length > 0) {
-      status = 'warning';
+      status = "warning";
       warningCount++;
     } else {
-      status = 'good';
+      status = "good";
       goodCount++;
     }
 
@@ -239,33 +279,55 @@ export function auditImageAlts(content: string, options: AltAuditorOptions = {})
   const totalImages = items.length;
   let score = 100;
   if (totalImages > 0) {
-    const rawScore = Math.round((goodCount * 100 + warningCount * 50) / totalImages);
+    const rawScore = Math.round(
+      (goodCount * 100 + warningCount * 50) / totalImages,
+    );
     score = Math.max(0, Math.min(100, rawScore));
   }
 
   // Summary issues list
   const summaryIssues: string[] = [];
   if (missingCount > 0) {
-    summaryIssues.push(`${missingCount} image(s) are completely missing an alt attribute.`);
+    summaryIssues.push(
+      `${missingCount} image(s) are completely missing an alt attribute.`,
+    );
   }
   if (emptyCount > 0) {
-    summaryIssues.push(`${emptyCount} image(s) have empty alt text without being marked decorative.`);
+    summaryIssues.push(
+      `${emptyCount} image(s) have empty alt text without being marked decorative.`,
+    );
   }
-  const filenameIssuesCount = items.filter((i) => i.issues.includes('alt_filename')).length;
+  const filenameIssuesCount = items.filter((i) =>
+    i.issues.includes("alt_filename"),
+  ).length;
   if (filenameIssuesCount > 0) {
-    summaryIssues.push(`${filenameIssuesCount} image(s) use filenames as alt text.`);
+    summaryIssues.push(
+      `${filenameIssuesCount} image(s) use filenames as alt text.`,
+    );
   }
-  const redundantIssuesCount = items.filter((i) => i.issues.includes('alt_redundant')).length;
+  const redundantIssuesCount = items.filter((i) =>
+    i.issues.includes("alt_redundant"),
+  ).length;
   if (redundantIssuesCount > 0) {
-    summaryIssues.push(`${redundantIssuesCount} image(s) contain redundant prefixes (e.g. "image of").`);
+    summaryIssues.push(
+      `${redundantIssuesCount} image(s) contain redundant prefixes (e.g. "image of").`,
+    );
   }
-  const lengthIssuesCount = items.filter((i) => i.issues.includes('alt_length')).length;
+  const lengthIssuesCount = items.filter((i) =>
+    i.issues.includes("alt_length"),
+  ).length;
   if (lengthIssuesCount > 0) {
-    summaryIssues.push(`${lengthIssuesCount} image(s) have suboptimal alt text length (< 5 or > 125 characters).`);
+    summaryIssues.push(
+      `${lengthIssuesCount} image(s) have suboptimal alt text length (< 5 or > 125 characters).`,
+    );
   }
-  const stuffingIssuesCount = items.filter((i) => i.issues.includes('alt_kw_stuffing')).length;
+  const stuffingIssuesCount = items.filter((i) =>
+    i.issues.includes("alt_kw_stuffing"),
+  ).length;
   if (stuffingIssuesCount > 0) {
-    summaryIssues.push(`${stuffingIssuesCount} image(s) exhibit keyword stuffing.`);
+    summaryIssues.push(
+      `${stuffingIssuesCount} image(s) exhibit keyword stuffing.`,
+    );
   }
 
   return {

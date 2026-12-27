@@ -2,7 +2,7 @@
 
 > **Target:** `@emdash/plugin-seo/engine/semantic-analyzer.ts` & `@emdash/plugin-seo/engine/link-analyzer.ts`  
 > **Host Runtime:** EmDash CMS & Astro on Cloudflare Workers (Free & Paid Tiers)  
-> **Status:** Technical Specification & Algorithmic Blueprint  
+> **Status:** Technical Specification & Algorithmic Blueprint
 
 ---
 
@@ -60,14 +60,18 @@ flowchart TD
 To operate within Cloudflare Workers Free Tier limits (< 10 ms CPU per request, < 1 MB bundle size), the semantic engine implements pure TypeScript algorithms using standard Web APIs.
 
 ### 3.1 N-Gram Topical Extraction & Stopword Filtering
+
 Text is normalized and tokenized into unigrams, bigrams, and trigrams, filtering out language-specific stopwords:
 
 ```typescript
 // Tokenizes clean text into filtered N-grams (1 <= n <= 3)
-export function extractTopicalNgrams(text: string, maxN: number = 3): Map<string, number> {
+export function extractTopicalNgrams(
+  text: string,
+  maxN: number = 3,
+): Map<string, number> {
   const words = text
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
     .split(/\s+/)
     .filter((w) => w.length > 2 && !ENGLISH_STOPWORDS.has(w));
 
@@ -75,7 +79,7 @@ export function extractTopicalNgrams(text: string, maxN: number = 3): Map<string
 
   for (let n = 1; n <= maxN; n++) {
     for (let i = 0; i <= words.length - n; i++) {
-      const phrase = words.slice(i, i + n).join(' ');
+      const phrase = words.slice(i, i + n).join(" ");
       ngrams.set(phrase, (ngrams.get(phrase) || 0) + 1);
     }
   }
@@ -85,25 +89,27 @@ export function extractTopicalNgrams(text: string, maxN: number = 3): Map<string
 ```
 
 ### 3.2 BM25 / TF-IDF Term Salience Scoring
+
 Rather than counting raw frequency, term salience is calculated relative to document length and standard domain distribution using the **Okapi BM25** formula:
 
 $$\text{Score}(D, Q) = \sum_{i=1}^{N} \text{IDF}(q_i) \cdot \frac{f(q_i, D) \cdot (k_1 + 1)}{f(q_i, D) + k_1 \cdot \left(1 - b + b \cdot \frac{|D|}{\text{avgdl}}\right)}$$
 
-* $f(q_i, D)$: Frequency of entity $q_i$ in document $D$.
-* $|D|$: Document word count.
-* $\text{avgdl}$: Baseline corpus average length (default: 800 words).
-* $k_1 = 1.2$, $b = 0.75$: Standard saturation constants.
+- $f(q_i, D)$: Frequency of entity $q_i$ in document $D$.
+- $|D|$: Document word count.
+- $\text{avgdl}$: Baseline corpus average length (default: 800 words).
+- $k_1 = 1.2$, $b = 0.75$: Standard saturation constants.
 
 This ensures long-form articles are not penalized for distributing concepts, and keyword stuffing receives zero marginal benefit.
 
 ### 3.3 Entity Coverage Index (ECI) & Gap Analysis
-For any primary topic or business vertical (e.g. *Carpet Cleaning Service* or *Web Development*), the engine computes coverage against an **Entity Topic Cluster**:
 
-| Topic Cluster | Expected Supporting Entities | Minimum Threshold |
-| :--- | :--- | :--- |
-| **Cleaning Service** | `hot water extraction`, `steam cleaning`, `stain removal`, `drying time`, `eco-friendly`, `upholstery`, `pet odors`, `quote` | $\ge 5$ entities present |
-| **Local Business** | `opening hours`, `service area`, `insured`, `guarantee`, `reviews`, `telephone`, `booking`, `pricing` | $\ge 6$ entities present |
-| **Technical Article** | `architecture`, `performance`, `benchmarks`, `configuration`, `prerequisites`, `troubleshooting` | $\ge 4$ entities present |
+For any primary topic or business vertical (e.g. _Carpet Cleaning Service_ or _Web Development_), the engine computes coverage against an **Entity Topic Cluster**:
+
+| Topic Cluster         | Expected Supporting Entities                                                                                                 | Minimum Threshold        |
+| :-------------------- | :--------------------------------------------------------------------------------------------------------------------------- | :----------------------- |
+| **Cleaning Service**  | `hot water extraction`, `steam cleaning`, `stain removal`, `drying time`, `eco-friendly`, `upholstery`, `pet odors`, `quote` | $\ge 5$ entities present |
+| **Local Business**    | `opening hours`, `service area`, `insured`, `guarantee`, `reviews`, `telephone`, `booking`, `pricing`                        | $\ge 6$ entities present |
+| **Technical Article** | `architecture`, `performance`, `benchmarks`, `configuration`, `prerequisites`, `troubleshooting`                             | $\ge 4$ entities present |
 
 The **Entity Coverage Index (ECI)** is scored from 0 to 100:
 
@@ -112,13 +118,14 @@ $$\text{ECI} = \left(\frac{\text{Entities Found}}{\text{Total Expected Entities}
 Entities missing from the draft are presented in the EmDash Admin UI as clickable **"Entity Gap Badges"** that writers can address directly.
 
 ### 3.4 Cognitive Readability Architecture
+
 Replaces simplistic syllable counters with the **Flesch-Kincaid Reading Ease** score adapted for edge execution:
 
 $$\text{Reading Ease} = 206.835 - 1.015 \left(\frac{\text{total words}}{\text{total sentences}}\right) - 84.6 \left(\frac{\text{total syllables}}{\text{total words}}\right)$$
 
-* Detects excessively long sentences ($> 28$ words).
-* Validates heading hierarchy (preventing H1 $\rightarrow$ H3 skips).
-* Analyzes paragraph rhythm (flags walls of text $> 120$ words without list or heading breaks).
+- Detects excessively long sentences ($> 28$ words).
+- Validates heading hierarchy (preventing H1 $\rightarrow$ H3 skips).
+- Analyzes paragraph rhythm (flags walls of text $> 120$ words without list or heading breaks).
 
 ---
 
@@ -146,6 +153,7 @@ sequenceDiagram
 ```
 
 ### 4.1 Candidate Matcher & Anchor Context Detection
+
 The link analyzer extracts clean sentence segments and evaluates where candidate entries naturally fit:
 
 ```typescript
@@ -162,7 +170,7 @@ export interface LinkOpportunity {
 export function findContextualLinkOpportunities(
   content: string,
   currentEntryId: string,
-  candidates: SuggestLinkCandidate[]
+  candidates: SuggestLinkCandidate[],
 ): LinkOpportunity[] {
   const opportunities: LinkOpportunity[] = [];
   const sentences = content.match(/[^.!?]+[.!?]+/g) || [];
@@ -175,10 +183,10 @@ export function findContextualLinkOpportunities(
 
     for (const sentence of sentences) {
       for (const term of targetTerms) {
-        const regex = new RegExp(`\\b(${escapeRegex(term)})\\b`, 'i');
+        const regex = new RegExp(`\\b(${escapeRegex(term)})\\b`, "i");
         const match = sentence.match(regex);
 
-        if (match && !sentence.includes('<a ')) {
+        if (match && !sentence.includes("<a ")) {
           opportunities.push({
             targetId: candidate.id,
             targetTitle: candidate.title,
@@ -199,6 +207,7 @@ export function findContextualLinkOpportunities(
 ```
 
 ### 4.2 Bi-directional Link Graph & Orphan Page Detection
+
 In Cloudflare D1, the table `seo_link_graph` maintains real-time inbound and outbound links:
 
 ```sql
@@ -215,34 +224,41 @@ CREATE TABLE IF NOT EXISTS seo_link_graph (
 );
 ```
 
-* **Orphan Detector:** Executes `SELECT id, title, slug FROM entries WHERE id NOT IN (SELECT DISTINCT target_id FROM seo_link_graph WHERE target_id IS NOT NULL);`
-* Instant alert badge in EmDash Admin if a published page has 0 inbound links.
+- **Orphan Detector:** Executes `SELECT id, title, slug FROM entries WHERE id NOT IN (SELECT DISTINCT target_id FROM seo_link_graph WHERE target_id IS NOT NULL);`
+- Instant alert badge in EmDash Admin if a published page has 0 inbound links.
 
 ---
 
 ## 5. Cloudflare Workers Free vs. Paid AI Strategies
 
 ### 5.1 Free Tier Strategy: Edge & Browser NLP
-* **Client-side Execution:** The bulk of real-time semantic analysis runs in the EmDash React Admin editor in the browser (via a Web Worker or debounced hook). This uses **0 ms of Cloudflare Worker CPU**.
-* **Edge Validation on Save:** During `content:beforeSave`, a lightweight validation pass runs in $< 2.0\text{ ms}$ CPU, confirming critical entities before persisting.
-* **Corpus Storage:** Domain topical entity clusters are stored as compact in-memory dictionaries ($< 15\text{ KB}$ minified).
+
+- **Client-side Execution:** The bulk of real-time semantic analysis runs in the EmDash React Admin editor in the browser (via a Web Worker or debounced hook). This uses **0 ms of Cloudflare Worker CPU**.
+- **Edge Validation on Save:** During `content:beforeSave`, a lightweight validation pass runs in $< 2.0\text{ ms}$ CPU, confirming critical entities before persisting.
+- **Corpus Storage:** Domain topical entity clusters are stored as compact in-memory dictionaries ($< 15\text{ KB}$ minified).
 
 ### 5.2 Paid Tier Progressive Enhancement: Workers AI & Vectorize
+
 When deployed on Cloudflare Workers Paid plans with Workers AI and Vectorize bindings enabled (`wrangler.jsonc`):
 
 1. **Dense Vector Embeddings (`@cf/baai/bge-small-en-v1.5`):**
-   * On `content:afterPublish`, entry text is passed to Cloudflare Workers AI to generate a 384-dimensional embedding vector.
-   * Stored in Cloudflare Vectorize (`env.SEO_VECTOR_INDEX`).
+   - On `content:afterPublish`, entry text is passed to Cloudflare Workers AI to generate a 384-dimensional embedding vector.
+   - Stored in Cloudflare Vectorize (`env.SEO_VECTOR_INDEX`).
 2. **True Semantic Internal Linking:**
-   * In the entry editor, the draft text embedding is queried against Vectorize to discover semantically related articles—even if they share zero exact keyword matches.
+   - In the entry editor, the draft text embedding is queried against Vectorize to discover semantically related articles—even if they share zero exact keyword matches.
 3. **Automated Topical Gap Filling with Edge LLMs:**
-   * Utilizes `@cf/meta/llama-3.2-1b-instruct` or `@cf/meta/llama-3.2-3b-instruct` to generate 3 suggested FAQs and key topic expansions with zero external OpenAI/Anthropic API bills.
+   - Utilizes `@cf/meta/llama-3.2-1b-instruct` or `@cf/meta/llama-3.2-3b-instruct` to generate 3 suggested FAQs and key topic expansions with zero external OpenAI/Anthropic API bills.
 
 ```typescript
 // Cloudflare Workers Paid Tier AI Enhancement Bridge
-export async function getWorkersAiEmbeddings(text: string, env: any): Promise<number[]> {
+export async function getWorkersAiEmbeddings(
+  text: string,
+  env: any,
+): Promise<number[]> {
   if (!env?.AI) return [];
-  const response = await env.AI.run('@cf/baai/bge-small-en-v1.5', { text: [text] });
+  const response = await env.AI.run("@cf/baai/bge-small-en-v1.5", {
+    text: [text],
+  });
   return response.data[0];
 }
 ```
@@ -254,7 +270,7 @@ export async function getWorkersAiEmbeddings(text: string, env: any): Promise<nu
 ```typescript
 export interface SemanticEntity {
   name: string;
-  category: 'primary' | 'secondary' | 'contextual';
+  category: "primary" | "secondary" | "contextual";
   salienceScore: number; // 0.0 - 1.0
   occurrences: number;
   inHeadings: boolean;
@@ -264,13 +280,13 @@ export interface SemanticEntity {
 export interface EntityGap {
   entity: string;
   recommendedCategory: string;
-  importance: 'critical' | 'recommended' | 'optional';
+  importance: "critical" | "recommended" | "optional";
   exampleSnippet: string;
 }
 
 export interface SemanticAnalysisReport {
   entityCoverageIndex: number; // 0 - 100
-  grade: 'Excellent' | 'Good' | 'Needs Expansion';
+  grade: "Excellent" | "Good" | "Needs Expansion";
   entitiesDetected: SemanticEntity[];
   entityGaps: EntityGap[];
   topicalNgrams: Array<{ phrase: string; count: number }>;

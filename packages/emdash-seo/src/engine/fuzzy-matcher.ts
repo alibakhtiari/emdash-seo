@@ -10,9 +10,9 @@ const MULTI_SLASH_RE = /\/+/g;
 
 export function normalizePath(path: string): string {
   let p = path.toLowerCase().trim();
-  p = p.replace(MULTI_SLASH_RE, '/');
-  if (p.endsWith('/') && p.length > 1) p = p.slice(0, -1);
-  if (!p.startsWith('/')) p = '/' + p;
+  p = p.replace(MULTI_SLASH_RE, "/");
+  if (p.endsWith("/") && p.length > 1) p = p.slice(0, -1);
+  if (!p.startsWith("/")) p = "/" + p;
   return p;
 }
 
@@ -26,13 +26,9 @@ export function tokenizePath(path: string): string[] {
  * Ensures hello_world, hello-world, and world-hello produce the same key.
  */
 export function lastSegmentKey(path: string): string {
-  const segs = path.split('/').filter(Boolean);
-  const last = segs[segs.length - 1] ?? '';
-  return last
-    .split(SEG_SPLIT_RE)
-    .filter(Boolean)
-    .sort()
-    .join('|');
+  const segs = path.split("/").filter(Boolean);
+  const last = segs[segs.length - 1] ?? "";
+  return last.split(SEG_SPLIT_RE).filter(Boolean).sort().join("|");
 }
 
 /**
@@ -55,9 +51,9 @@ export function levenshtein(a: string, b: string): number {
     for (let j = 1; j <= lenB; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
       curr[j] = Math.min(
-        curr[j - 1] + 1,       // insertion
-        prev[j] + 1,           // deletion
-        prev[j - 1] + cost     // substitution
+        curr[j - 1] + 1, // insertion
+        prev[j] + 1, // deletion
+        prev[j - 1] + cost, // substitution
       );
     }
     [prev, curr] = [curr, prev];
@@ -115,7 +111,7 @@ export interface FuzzyMatchOptions {
 export function rankCandidates(
   target: string,
   candidates: string[],
-  opts: FuzzyMatchOptions = {}
+  opts: FuzzyMatchOptions = {},
 ): RankedMatch[] {
   const limit = opts.limit ?? 3;
   const minScore = opts.minScore ?? 0.5;

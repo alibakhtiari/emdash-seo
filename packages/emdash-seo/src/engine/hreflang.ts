@@ -20,7 +20,7 @@ export interface AlternateLink {
  * E.g. "fr-ca" -> "fr-CA", "pt-br" -> "pt-BR", "zh-hans-cn" -> "zh-Hans-CN"
  */
 export function normalizeBcp47(code: string): string {
-  if (!code) return '';
+  if (!code) return "";
   const parts = code.trim().toLowerCase().split(/[-_]/);
 
   if (parts.length === 1) {
@@ -54,7 +54,7 @@ export function normalizeBcp47(code: string): string {
  */
 export function buildAlternateLinks(
   entries: HreflangEntry[],
-  defaultLocale = 'en'
+  defaultLocale = "en",
 ): AlternateLink[] {
   if (!entries || entries.length < 1) {
     return [];
@@ -84,7 +84,7 @@ export function buildAlternateLinks(
   const xDefaultTarget = defaultHref || entries[0]?.url;
   if (xDefaultTarget) {
     alternates.push({
-      hreflang: 'x-default',
+      hreflang: "x-default",
       href: xDefaultTarget,
     });
   }

@@ -6,28 +6,32 @@
 const CACHE_TTL_MS = 3600_000;
 
 const CACHE_KEYS = [
-  'seo:cache:sitemap.xml',
-  'seo:cache:sitemap-index.xml',
-  'seo:cache:sitemap-news.xml',
-  'seo:cache:robots.txt',
-  'seo:cache:llms.txt',
-  'seo:cache:llms-full.txt',
+  "seo:cache:sitemap.xml",
+  "seo:cache:sitemap-index.xml",
+  "seo:cache:sitemap-news.xml",
+  "seo:cache:robots.txt",
+  "seo:cache:llms.txt",
+  "seo:cache:llms-full.txt",
 ];
 
 export async function cachedProtocol(
   ctx: any,
   key: string,
-  render: () => Promise<Response>
+  render: () => Promise<Response>,
 ): Promise<Response> {
   try {
     const hit = await ctx?.kv?.get?.(key);
-    const snap = typeof hit === 'string' ? JSON.parse(hit) : hit;
-    if (snap?.body && typeof snap.at === 'number' && Date.now() - snap.at < CACHE_TTL_MS) {
+    const snap = typeof hit === "string" ? JSON.parse(hit) : hit;
+    if (
+      snap?.body &&
+      typeof snap.at === "number" &&
+      Date.now() - snap.at < CACHE_TTL_MS
+    ) {
       return new Response(snap.body, {
         status: 200,
         headers: {
-          'Content-Type': snap.ct || 'application/xml',
-          'X-Seo-Cache': 'HIT',
+          "Content-Type": snap.ct || "application/xml",
+          "X-Seo-Cache": "HIT",
         },
       });
     }
@@ -37,7 +41,14 @@ export async function cachedProtocol(
   const res = await render();
   try {
     const body = await res.clone().text();
-    await ctx?.kv?.set?.(key, JSON.stringify({ body, ct: res.headers.get('Content-Type'), at: Date.now() }));
+    await ctx?.kv?.set?.(
+      key,
+      JSON.stringify({
+        body,
+        ct: res.headers.get("Content-Type"),
+        at: Date.now(),
+      }),
+    );
   } catch {
     // Serve fresh response regardless
   }
@@ -46,5 +57,7 @@ export async function cachedProtocol(
 
 export async function purgeProtocolCache(ctx: any): Promise<void> {
   if (!ctx?.kv) return;
-  await Promise.allSettled(CACHE_KEYS.map((k) => ctx.kv.delete(k).catch(() => false)));
+  await Promise.allSettled(
+    CACHE_KEYS.map((k) => ctx.kv.delete(k).catch(() => false)),
+  );
 }

@@ -1,15 +1,22 @@
-import type { SeoPluginOptions, EntrySeoMetadata } from '../../types.js';
-import { handlePageMetadata } from '../../engine/metadata-handler.js';
-import { jsonResponse, extractMetaParams, parseRequestBody } from './helpers.js';
-import { requireSeoCapFor } from '../../engine/auth.js';
+import type { SeoPluginOptions, EntrySeoMetadata } from "../../types.js";
+import { handlePageMetadata } from "../../engine/metadata-handler.js";
+import {
+  jsonResponse,
+  extractMetaParams,
+  parseRequestBody,
+} from "./helpers.js";
+import { requireSeoCapFor } from "../../engine/auth.js";
 
-export async function handleSeoMetaGet(ctx: any, options: SeoPluginOptions): Promise<Response> {
+export async function handleSeoMetaGet(
+  ctx: any,
+  options: SeoPluginOptions,
+): Promise<Response> {
   const { collection, id } = extractMetaParams(ctx);
 
   if (!collection || !id) {
     return jsonResponse(
-      { error: 'Missing required route parameters: collection and id' },
-      400
+      { error: "Missing required route parameters: collection and id" },
+      400,
     );
   }
 
@@ -25,36 +32,38 @@ export async function handleSeoMetaGet(ctx: any, options: SeoPluginOptions): Pro
     entry = ctx.entries.find(
       (e: any) =>
         (e.id === id || e._id === id) &&
-        (!e.collection || e.collection === collection)
+        (!e.collection || e.collection === collection),
     );
   }
 
   if (!entry) {
-    return jsonResponse(
-      { error: `Entry not found: ${collection}/${id}` },
-      404
-    );
+    return jsonResponse({ error: `Entry not found: ${collection}/${id}` }, 404);
   }
 
-  const rawSeo: EntrySeoMetadata = entry.data?.seo || entry.seo || {
-    focusKeywords: [],
-    noIndex: false,
-    noFollow: false,
-  };
+  const rawSeo: EntrySeoMetadata = entry.data?.seo ||
+    entry.seo || {
+      focusKeywords: [],
+      noIndex: false,
+      noFollow: false,
+    };
 
   const slug = entry.slug || entry.data?.slug || id;
-  const siteUrl = options.siteUrl.replace(/\/+$/, '');
+  const siteUrl = options.siteUrl.replace(/\/+$/, "");
 
   const contributions = await handlePageMetadata(
     {
       page: {
-        url: `${siteUrl}/${slug.replace(/^\/+/, '')}`,
-        path: `/${slug.replace(/^\/+/, '')}`,
-        title: rawSeo.metaTitle || entry.title || entry.data?.title || options.siteName,
-        description: rawSeo.metaDescription || entry.data?.description || '',
+        url: `${siteUrl}/${slug.replace(/^\/+/, "")}`,
+        path: `/${slug.replace(/^\/+/, "")}`,
+        title:
+          rawSeo.metaTitle ||
+          entry.title ||
+          entry.data?.title ||
+          options.siteName,
+        description: rawSeo.metaDescription || entry.data?.description || "",
         canonical: rawSeo.canonicalUrl,
         siteName: options.siteName,
-        kind: 'content',
+        kind: "content",
         seo: rawSeo,
         content: {
           id,
@@ -70,10 +79,10 @@ export async function handleSeoMetaGet(ctx: any, options: SeoPluginOptions): Pro
       },
     },
     ctx,
-    options
+    options,
   );
 
-  const jsonLdContrib = contributions.find((c) => c.kind === 'jsonld') as any;
+  const jsonLdContrib = contributions.find((c) => c.kind === "jsonld") as any;
 
   return jsonResponse({
     success: true,
@@ -100,23 +109,37 @@ const MAX_BULK_ENTRIES = 100;
  * Bulk PATCH: { entries: [{ collection?, id, metaTitle?, metaDescription?, noIndex?, seo? }] }
  * Capped at 100 entries. Reuses handleSeoMetaPut per entry.
  */
-export async function handleSeoMetaPatch(ctx: any, options: SeoPluginOptions): Promise<Response> {
-  const denied = await requireSeoCapFor(ctx, 'meta');
-  if (denied) return jsonResponse({ error: 'Forbidden: seo:manage capability required.' }, denied.status);
+export async function handleSeoMetaPatch(
+  ctx: any,
+  options: SeoPluginOptions,
+): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "meta");
+  if (denied)
+    return jsonResponse(
+      { error: "Forbidden: seo:manage capability required." },
+      denied.status,
+    );
   const body = await parseRequestBody(ctx);
-  const entries: BulkMetaEntry[] | null = Array.isArray(body?.entries) ? body.entries : null;
+  const entries: BulkMetaEntry[] | null = Array.isArray(body?.entries)
+    ? body.entries
+    : null;
 
   if (!entries) {
     return jsonResponse(
-      { error: 'Missing entries array: expected { entries: [{ id, metaTitle?, metaDescription?, noIndex? }] }' },
-      400
+      {
+        error:
+          "Missing entries array: expected { entries: [{ id, metaTitle?, metaDescription?, noIndex? }] }",
+      },
+      400,
     );
   }
 
   if (entries.length > MAX_BULK_ENTRIES) {
     return jsonResponse(
-      { error: `Bulk limit exceeded: max ${MAX_BULK_ENTRIES} entries per request` },
-      400
+      {
+        error: `Bulk limit exceeded: max ${MAX_BULK_ENTRIES} entries per request`,
+      },
+      400,
     );
   }
 
@@ -127,43 +150,65 @@ export async function handleSeoMetaPatch(ctx: any, options: SeoPluginOptions): P
     const collection = entry?.collection || defaultCollection;
     const id = entry?.id;
     if (!collection || !id) {
-      results.push({ id: id ?? null, success: false, error: 'Each entry requires collection and id' });
+      results.push({
+        id: id ?? null,
+        success: false,
+        error: "Each entry requires collection and id",
+      });
       continue;
     }
     const seoPatch: Record<string, unknown> = {
-      ...(entry?.seo && typeof entry.seo === 'object' ? entry.seo : {}),
+      ...(entry?.seo && typeof entry.seo === "object" ? entry.seo : {}),
     };
     if (entry.metaTitle !== undefined) seoPatch.metaTitle = entry.metaTitle;
-    if (entry.metaDescription !== undefined) seoPatch.metaDescription = entry.metaDescription;
+    if (entry.metaDescription !== undefined)
+      seoPatch.metaDescription = entry.metaDescription;
     if (entry.noIndex !== undefined) seoPatch.noIndex = entry.noIndex;
     try {
       const res = await handleSeoMetaPut(
         { ...ctx, params: { collection, id }, input: { seo: seoPatch } },
-        options
+        options,
       );
       const json: any = await res.json();
       if (res.status >= 400) {
-        results.push({ collection, id, success: false, error: json.error || `Update failed (${res.status})` });
+        results.push({
+          collection,
+          id,
+          success: false,
+          error: json.error || `Update failed (${res.status})`,
+        });
       } else {
         results.push({ collection, id, success: true, seo: json.seo });
       }
     } catch (err) {
-      results.push({ collection, id, success: false, error: err instanceof Error ? err.message : String(err) });
+      results.push({
+        collection,
+        id,
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 
   return jsonResponse({ success: true, count: results.length, results });
 }
 
-export async function handleSeoMetaPut(ctx: any, options: SeoPluginOptions): Promise<Response> {
-  const denied = await requireSeoCapFor(ctx, 'meta');
-  if (denied) return jsonResponse({ error: 'Forbidden: seo:manage capability required.' }, denied.status);
+export async function handleSeoMetaPut(
+  ctx: any,
+  options: SeoPluginOptions,
+): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "meta");
+  if (denied)
+    return jsonResponse(
+      { error: "Forbidden: seo:manage capability required." },
+      denied.status,
+    );
   const { collection, id } = extractMetaParams(ctx);
 
   if (!collection || !id) {
     return jsonResponse(
-      { error: 'Missing required route parameters: collection and id' },
-      400
+      { error: "Missing required route parameters: collection and id" },
+      400,
     );
   }
 
@@ -181,23 +226,21 @@ export async function handleSeoMetaPut(ctx: any, options: SeoPluginOptions): Pro
     entry = ctx.entries.find(
       (e: any) =>
         (e.id === id || e._id === id) &&
-        (!e.collection || e.collection === collection)
+        (!e.collection || e.collection === collection),
     );
   }
 
   if (!entry && !ctx?.allowCreate) {
-    return jsonResponse(
-      { error: `Entry not found: ${collection}/${id}` },
-      404
-    );
+    return jsonResponse({ error: `Entry not found: ${collection}/${id}` }, 404);
   }
 
   const existingData = entry?.data || {};
-  const currentSeo = existingData.seo || entry?.seo || {
-    focusKeywords: [],
-    noIndex: false,
-    noFollow: false,
-  };
+  const currentSeo = existingData.seo ||
+    entry?.seo || {
+      focusKeywords: [],
+      noIndex: false,
+      noFollow: false,
+    };
 
   const updatedSeo: EntrySeoMetadata = {
     ...currentSeo,
@@ -217,7 +260,9 @@ export async function handleSeoMetaPut(ctx: any, options: SeoPluginOptions): Pro
 
   if (ctx?.content?.update) {
     try {
-      updatedEntry = await ctx.content.update(collection, id, { data: updatedData });
+      updatedEntry = await ctx.content.update(collection, id, {
+        data: updatedData,
+      });
     } catch {
       // Fallback to local updatedEntry
     }
@@ -231,18 +276,23 @@ export async function handleSeoMetaPut(ctx: any, options: SeoPluginOptions): Pro
   }
 
   const slug = updatedEntry.slug || updatedEntry.data?.slug || id;
-  const siteUrl = options.siteUrl.replace(/\/+$/, '');
+  const siteUrl = options.siteUrl.replace(/\/+$/, "");
 
   const contributions = await handlePageMetadata(
     {
       page: {
-        url: `${siteUrl}/${slug.replace(/^\/+/, '')}`,
-        path: `/${slug.replace(/^\/+/, '')}`,
-        title: updatedSeo.metaTitle || updatedEntry.title || updatedEntry.data?.title || options.siteName,
-        description: updatedSeo.metaDescription || updatedEntry.data?.description || '',
+        url: `${siteUrl}/${slug.replace(/^\/+/, "")}`,
+        path: `/${slug.replace(/^\/+/, "")}`,
+        title:
+          updatedSeo.metaTitle ||
+          updatedEntry.title ||
+          updatedEntry.data?.title ||
+          options.siteName,
+        description:
+          updatedSeo.metaDescription || updatedEntry.data?.description || "",
         canonical: updatedSeo.canonicalUrl,
         siteName: options.siteName,
-        kind: 'content',
+        kind: "content",
         seo: updatedSeo,
         content: {
           id,
@@ -258,10 +308,10 @@ export async function handleSeoMetaPut(ctx: any, options: SeoPluginOptions): Pro
       },
     },
     ctx,
-    options
+    options,
   );
 
-  const jsonLdContrib = contributions.find((c) => c.kind === 'jsonld') as any;
+  const jsonLdContrib = contributions.find((c) => c.kind === "jsonld") as any;
 
   return jsonResponse({
     success: true,

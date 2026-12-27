@@ -11,7 +11,7 @@ import type {
   AeoMetrics,
   GeoAeoReport,
   GeoAeoRecommendation,
-} from '../types.js';
+} from "../types.js";
 
 export interface AuditGeoAeoOptions {
   title?: string;
@@ -19,7 +19,8 @@ export interface AuditGeoAeoOptions {
   excerpt?: string;
 }
 
-const QUESTION_HEADING_REGEX = /^(what|how|why|when|where|who|which|can|is|are|does|do|should|could|will|how much|how many)\b|\?$/i;
+const QUESTION_HEADING_REGEX =
+  /^(what|how|why|when|where|who|which|can|is|are|does|do|should|could|will|how much|how many)\b|\?$/i;
 
 const STATS_REGEXES = [
   /\b\d+(?:\.\d+)?%/g,
@@ -32,21 +33,21 @@ const STATS_REGEXES = [
 ];
 
 const EXPERIENCE_PHRASES = [
-  'in our tests',
-  'in our testing',
-  'we found',
-  'our team discovered',
-  'in our experience',
-  'our study',
-  'our research',
-  'case study',
-  'we recommend',
-  'we evaluated',
-  'field results',
-  'based on our analysis',
-  'we measured',
-  'we observed',
-  'we benchmarked',
+  "in our tests",
+  "in our testing",
+  "we found",
+  "our team discovered",
+  "in our experience",
+  "our study",
+  "our research",
+  "case study",
+  "we recommend",
+  "we evaluated",
+  "field results",
+  "based on our analysis",
+  "we measured",
+  "we observed",
+  "we benchmarked",
 ];
 
 /**
@@ -54,22 +55,22 @@ const EXPERIENCE_PHRASES = [
  */
 export function cleanHtmlStructure(html: string): string {
   return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-    .replace(/<h[1-6][^>]*>(.*?)<\/h[1-6]>/gi, '\n### $1\n')
-    .replace(/<p[^>]*>(.*?)<\/p>/gi, '\n$1\n')
-    .replace(/<li[^>]*>(.*?)<\/li>/gi, '\n- $1\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
+    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "")
+    .replace(/<h[1-6][^>]*>(.*?)<\/h[1-6]>/gi, "\n### $1\n")
+    .replace(/<p[^>]*>(.*?)<\/p>/gi, "\n$1\n")
+    .replace(/<li[^>]*>(.*?)<\/li>/gi, "\n- $1\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .trim();
 }
 
 interface ContentBlock {
-  type: 'heading' | 'paragraph';
+  type: "heading" | "paragraph";
   text: string;
   level?: number;
 }
@@ -78,17 +79,20 @@ interface ContentBlock {
  * Extracts paragraphs and headings from text with heading level detection
  */
 function parseBlocks(text: string): ContentBlock[] {
-  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   const blocks: ContentBlock[] = [];
 
   for (const line of lines) {
-    if (line.startsWith('#')) {
+    if (line.startsWith("#")) {
       const match = line.match(/^(#+)\s*(.*)$/);
       const level = match ? match[1].length : 1;
-      const hText = match ? match[2].trim() : line.replace(/^#+\s*/, '').trim();
-      if (hText) blocks.push({ type: 'heading', text: hText, level });
+      const hText = match ? match[2].trim() : line.replace(/^#+\s*/, "").trim();
+      if (hText) blocks.push({ type: "heading", text: hText, level });
     } else {
-      blocks.push({ type: 'paragraph', text: line });
+      blocks.push({ type: "paragraph", text: line });
     }
   }
 
@@ -109,8 +113,11 @@ export interface ScoredPassage {
  * stat density + experience voice + Q-heading proximity + 35-55w window).
  * Returns the top 3 passages. Powers llms-full.txt injection.
  */
-export function scorePassages(content: string, focusKeyword = ''): ScoredPassage[] {
-  const rawText = content.includes('<') ? cleanHtmlStructure(content) : content;
+export function scorePassages(
+  content: string,
+  focusKeyword = "",
+): ScoredPassage[] {
+  const rawText = content.includes("<") ? cleanHtmlStructure(content) : content;
   const blocks = parseBlocks(rawText);
   const kwLower = focusKeyword.trim().toLowerCase();
   const kwTokens = kwLower.split(/\s+/).filter((w) => w.length > 3);
@@ -118,7 +125,7 @@ export function scorePassages(content: string, focusKeyword = ''): ScoredPassage
   let prevWasQuestion = false;
 
   for (const block of blocks) {
-    if (block.type !== 'paragraph') {
+    if (block.type !== "paragraph") {
       prevWasQuestion = QUESTION_HEADING_REGEX.test(block.text);
       continue;
     }
@@ -132,8 +139,17 @@ export function scorePassages(content: string, focusKeyword = ''): ScoredPassage
     let score = 20;
     if (wc >= 35 && wc <= 55) score += 20;
     else if (wc >= 18 && wc <= 75) score += 10;
-    if (kwLower && (lower.includes(kwLower) || kwTokens.some((w) => lower.includes(w)))) score += 20;
-    if (/\b(is|are|refers to|means|defined as|consists of|involves|requires)\b/i.test(block.text)) score += 15;
+    if (
+      kwLower &&
+      (lower.includes(kwLower) || kwTokens.some((w) => lower.includes(w)))
+    )
+      score += 20;
+    if (
+      /\b(is|are|refers to|means|defined as|consists of|involves|requires)\b/i.test(
+        block.text,
+      )
+    )
+      score += 15;
     let stats = 0;
     for (const re of STATS_REGEXES) {
       re.lastIndex = 0;
@@ -149,10 +165,12 @@ export function scorePassages(content: string, focusKeyword = ''): ScoredPassage
   return scored.sort((a, b) => b.score - a.score).slice(0, 3);
 }
 
-
-export function auditGeoAeo(content: string, options: AuditGeoAeoOptions = {}): GeoAeoReport {
-  const { title = '', focusKeyword = '', excerpt = '' } = options;
-  const rawText = content.includes('<') ? cleanHtmlStructure(content) : content;
+export function auditGeoAeo(
+  content: string,
+  options: AuditGeoAeoOptions = {},
+): GeoAeoReport {
+  const { title = "", focusKeyword = "", excerpt = "" } = options;
+  const rawText = content.includes("<") ? cleanHtmlStructure(content) : content;
   const blocks = parseBlocks(rawText);
 
   // ---------------------------------------------------------------------------
@@ -163,24 +181,26 @@ export function auditGeoAeo(content: string, options: AuditGeoAeoOptions = {}): 
   const experienceSignalsFound: string[] = [];
   let tableCount = 0;
 
-  if (content.includes('<table') || /\|[^\n]+\|[^\n]+\|/.test(content)) {
+  if (content.includes("<table") || /\|[^\n]+\|[^\n]+\|/.test(content)) {
     tableCount = (content.match(/<table/gi) || []).length || 1;
   }
 
   // Detect quotable definition / answer blocks (18 to 75 words)
   const kwLower = focusKeyword.trim().toLowerCase();
   for (const block of blocks) {
-    if (block.type === 'paragraph') {
+    if (block.type === "paragraph") {
       const words = block.text.split(/\s+/).filter(Boolean);
       const wordCount = words.length;
       if (wordCount >= 18 && wordCount <= 75) {
         const lower = block.text.toLowerCase();
         const hasKw = kwLower
-          ? lower.includes(kwLower) || kwLower.split(/\s+/).some((w) => w.length > 3 && lower.includes(w))
+          ? lower.includes(kwLower) ||
+            kwLower.split(/\s+/).some((w) => w.length > 3 && lower.includes(w))
           : true;
         const isDefinitive =
-          /\b(is|are|refers to|means|defined as|consists of|involves|requires|recommend)\b/i.test(block.text) ||
-          block.text.endsWith('.');
+          /\b(is|are|refers to|means|defined as|consists of|involves|requires|recommend)\b/i.test(
+            block.text,
+          ) || block.text.endsWith(".");
         if (hasKw && isDefinitive) {
           quotableSnippets.push(block.text);
         }
@@ -239,15 +259,17 @@ export function auditGeoAeo(content: string, options: AuditGeoAeoOptions = {}): 
 
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
-    const isMainTitle = block.level === 1 || (title && block.text.toLowerCase() === title.toLowerCase());
+    const isMainTitle =
+      block.level === 1 ||
+      (title && block.text.toLowerCase() === title.toLowerCase());
 
-    if (block.type === 'heading' && !isMainTitle) {
+    if (block.type === "heading" && !isMainTitle) {
       if (QUESTION_HEADING_REGEX.test(block.text)) {
         questionHeadings.push(block.text);
 
         // Check if immediately followed by a concise answer paragraph
         const next = blocks[i + 1];
-        if (next && next.type === 'paragraph') {
+        if (next && next.type === "paragraph") {
           const ansWords = next.text.split(/\s+/).filter(Boolean);
           if (ansWords.length >= 8 && ansWords.length <= 65) {
             directAnswers.push({ question: block.text, answer: next.text });
@@ -258,14 +280,20 @@ export function auditGeoAeo(content: string, options: AuditGeoAeoOptions = {}): 
     }
 
     // Step detection (supports heading steps "### Step 1: ..." and numbered paragraphs "1. ...")
-    const stepMatch = block.text.match(/^(?:Step\s*(\d+)[:.]?|(\d+)[.)])\s*(.*)$/i);
+    const stepMatch = block.text.match(
+      /^(?:Step\s*(\d+)[:.]?|(\d+)[.)])\s*(.*)$/i,
+    );
     if (stepMatch) {
-      const stepNum = Number(stepMatch[1] || stepMatch[2] || howToSteps.length + 1);
+      const stepNum = Number(
+        stepMatch[1] || stepMatch[2] || howToSteps.length + 1,
+      );
       const stepName = stepMatch[3] ? stepMatch[3].trim() : `Step ${stepNum}`;
 
       const next = blocks[i + 1];
       const stepText =
-        next && next.type === 'paragraph' && !next.text.match(/^(?:Step\s*\d+|\d+[.)])/i)
+        next &&
+        next.type === "paragraph" &&
+        !next.text.match(/^(?:Step\s*\d+|\d+[.)])/i)
           ? next.text
           : stepMatch[3] || block.text;
 
@@ -282,7 +310,7 @@ export function auditGeoAeo(content: string, options: AuditGeoAeoOptions = {}): 
   if (!speakableCandidate && directAnswers.length > 0) {
     speakableCandidate = directAnswers[0].answer;
   } else if (!speakableCandidate) {
-    const firstP = blocks.find((b) => b.type === 'paragraph');
+    const firstP = blocks.find((b) => b.type === "paragraph");
     if (firstP && firstP.text.length <= 250) {
       speakableCandidate = firstP.text;
     }
@@ -294,7 +322,7 @@ export function auditGeoAeo(content: string, options: AuditGeoAeoOptions = {}): 
   if (directAnswers.length > 0) aeoScore += 30;
   if (howToSteps.length >= 3) aeoScore += 15;
   if (faqCandidates.length >= 2) aeoScore += 10;
-  
+
   if (speakableCandidate) aeoScore += 10;
   aeoScore = Math.min(100, aeoScore);
 
@@ -320,77 +348,82 @@ export function auditGeoAeo(content: string, options: AuditGeoAeoOptions = {}): 
   // GEO Recommendations
   if (quotableSnippets.length === 0) {
     recommendations.push({
-      category: 'GEO',
-      dimension: 'GEO',
-      type: 'critical',
-      title: 'Add a Definitive Quotable Paragraph',
-      message: 'Generative engines (ChatGPT, Gemini) quote clear 18-75 word definition or summary passages. Add a concise summary block answering the main user intent.',
+      category: "GEO",
+      dimension: "GEO",
+      type: "critical",
+      title: "Add a Definitive Quotable Paragraph",
+      message:
+        "Generative engines (ChatGPT, Gemini) quote clear 18-75 word definition or summary passages. Add a concise summary block answering the main user intent.",
     });
   } else {
     recommendations.push({
-      category: 'GEO',
-      dimension: 'GEO',
-      type: 'good',
-      title: 'AI-Quotable Summary Found',
+      category: "GEO",
+      dimension: "GEO",
+      type: "good",
+      title: "AI-Quotable Summary Found",
       message: `Detected ${quotableSnippets.length} passage(s) highly suited for verbatim AI search overview citations.`,
     });
   }
 
   if (statisticsFound.length < 2) {
     recommendations.push({
-      category: 'GEO',
-      dimension: 'GEO',
-      type: 'improvement',
-      title: 'Increase Data Points & Statistics',
-      message: 'Pages featuring verifiable numbers, percentages, benchmark dates, or prices receive up to 3.2x more generative citations.',
+      category: "GEO",
+      dimension: "GEO",
+      type: "improvement",
+      title: "Increase Data Points & Statistics",
+      message:
+        "Pages featuring verifiable numbers, percentages, benchmark dates, or prices receive up to 3.2x more generative citations.",
     });
   } else {
     recommendations.push({
-      category: 'GEO',
-      dimension: 'GEO',
-      type: 'good',
-      title: 'Rich Statistical Density',
-      message: `Found ${statisticsFound.length} verifiable data points (${statisticsFound.slice(0, 3).join(', ')}).`,
+      category: "GEO",
+      dimension: "GEO",
+      type: "good",
+      title: "Rich Statistical Density",
+      message: `Found ${statisticsFound.length} verifiable data points (${statisticsFound.slice(0, 3).join(", ")}).`,
     });
   }
 
   if (experienceSignalsFound.length === 0) {
     recommendations.push({
-      category: 'GEO',
-      dimension: 'GEO',
-      type: 'improvement',
-      title: 'Inject First-Party Experience (E-E-A-T)',
-      message: 'Include first-person phrases ("in our tests", "we observed", "our team discovered") to prove authentic primary-source experience.',
+      category: "GEO",
+      dimension: "GEO",
+      type: "improvement",
+      title: "Inject First-Party Experience (E-E-A-T)",
+      message:
+        'Include first-person phrases ("in our tests", "we observed", "our team discovered") to prove authentic primary-source experience.',
     });
   }
 
   // AEO Recommendations
   if (questionHeadings.length === 0) {
     recommendations.push({
-      category: 'AEO',
-      dimension: 'AEO',
-      type: 'critical',
-      title: 'Add Question-Targeted Headings',
-      message: 'Frame key H2/H3 headings as natural questions ("What is...", "How to...", "Why does...") to capture voice search and featured snippets.',
+      category: "AEO",
+      dimension: "AEO",
+      type: "critical",
+      title: "Add Question-Targeted Headings",
+      message:
+        'Frame key H2/H3 headings as natural questions ("What is...", "How to...", "Why does...") to capture voice search and featured snippets.',
     });
   }
 
   if (questionHeadings.length > 0 && directAnswers.length === 0) {
     recommendations.push({
-      category: 'AEO',
-      dimension: 'AEO',
-      type: 'critical',
-      title: 'Provide Direct Answers After Questions',
-      message: 'Keep the paragraph immediately following a question heading between 8-65 words for optimal featured snippet selection.',
+      category: "AEO",
+      dimension: "AEO",
+      type: "critical",
+      title: "Provide Direct Answers After Questions",
+      message:
+        "Keep the paragraph immediately following a question heading between 8-65 words for optimal featured snippet selection.",
     });
   }
 
   if (howToSteps.length >= 3) {
     recommendations.push({
-      category: 'AEO',
-      dimension: 'AEO',
-      type: 'good',
-      title: 'Step-by-Step Instructions Detected',
+      category: "AEO",
+      dimension: "AEO",
+      type: "good",
+      title: "Step-by-Step Instructions Detected",
       message: `Extracted ${howToSteps.length} numbered steps eligible for Google HowTo rich snippets.`,
     });
   }
@@ -404,7 +437,10 @@ export function auditGeoAeo(content: string, options: AuditGeoAeoOptions = {}): 
       quotableQuotes: quotableSnippets,
       hasQuotableDefinitions: quotableSnippets.length > 0,
       statisticalEvidenceScore: Math.min(100, statisticsFound.length * 25),
-      firstPartyExperienceScore: Math.min(100, experienceSignalsFound.length * 35),
+      firstPartyExperienceScore: Math.min(
+        100,
+        experienceSignalsFound.length * 35,
+      ),
     },
     aeo: {
       score: aeoScore,
@@ -412,7 +448,9 @@ export function auditGeoAeo(content: string, options: AuditGeoAeoOptions = {}): 
       directAnswersCount: directAnswers.length,
       directAnswerCandidate: directAnswers[0]?.answer,
       speakableCandidate,
-      hasVoiceSearchReadiness: Boolean(speakableCandidate && directAnswers.length > 0),
+      hasVoiceSearchReadiness: Boolean(
+        speakableCandidate && directAnswers.length > 0,
+      ),
     },
     geoMetrics,
     aeoMetrics,
@@ -440,7 +478,10 @@ export function extractAutoHowTo(content: string): HowToStep[] {
 /**
  * Extracts ideal speakable text for voice search
  */
-export function extractSpeakableText(content: string, excerpt?: string): string {
+export function extractSpeakableText(
+  content: string,
+  excerpt?: string,
+): string {
   const report = auditGeoAeo(content, { excerpt });
-  return report.aeoMetrics.speakableCandidate || excerpt || '';
+  return report.aeoMetrics.speakableCandidate || excerpt || "";
 }

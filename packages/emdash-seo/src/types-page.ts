@@ -2,7 +2,12 @@
  * Commerce, Merchant Center, and Page Metadata Event Types for @emdash/plugin-seo
  */
 
-import type { AuthorProfile, BreadcrumbItem, FaqItem, HowToStep } from './types.js';
+import type {
+  AuthorProfile,
+  BreadcrumbItem,
+  FaqItem,
+  HowToStep,
+} from "./types.js";
 
 export interface ProductShippingDetails {
   shippingRate?: string | number;
@@ -21,10 +26,10 @@ export interface ProductReturnPolicy {
 }
 
 export type PageMetadataContribution =
-  | { kind: 'meta'; name: string; content: string }
-  | { kind: 'property'; property: string; content: string }
-  | { kind: 'link'; rel: string; href: string; hreflang?: string; key?: string }
-  | { kind: 'jsonld'; id: string; graph: Record<string, any> };
+  | { kind: "meta"; name: string; content: string }
+  | { kind: "property"; property: string; content: string }
+  | { kind: "link"; rel: string; href: string; hreflang?: string; key?: string }
+  | { kind: "jsonld"; id: string; graph: Record<string, any> };
 
 export interface PageMetadataEvent {
   page: {
@@ -36,13 +41,13 @@ export interface PageMetadataEvent {
     canonical?: string;
     siteName?: string;
     locale?: string;
-    kind?: 'content' | 'index' | 'archive' | 'custom';
+    kind?: "content" | "index" | "archive" | "custom";
     seo?: {
       metaTitle?: string;
       metaDescription?: string;
       ogDescription?: string;
       ogTitle?: string;
-      ogType?: 'website' | 'article' | 'service' | 'product';
+      ogType?: "website" | "article" | "service" | "product";
       robots?: string;
       noIndex?: boolean;
       noFollow?: boolean;
@@ -51,7 +56,7 @@ export interface PageMetadataEvent {
       maxSnippet?: number | string;
       noImageIndex?: boolean;
       noTranslate?: boolean;
-      maxImagePreview?: 'none' | 'standard' | 'large';
+      maxImagePreview?: "none" | "standard" | "large";
       author?: AuthorProfile | string;
       reviewedBy?: AuthorProfile | string;
       speakableSelectors?: string[];

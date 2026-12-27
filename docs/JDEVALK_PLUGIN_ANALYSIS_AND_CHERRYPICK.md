@@ -38,16 +38,17 @@ While our repository (`@emdash/plugin-seo`) already excels as an **Enterprise SE
 
 ## 2. Target Repository Overview
 
-| Property | `jdevalk/emdash-plugin-seo` |
-|---|---|
-| **Author** | Joost de Valk (founder of Yoast SEO) |
-| **Version** | `0.12.0` (Supports EmDash `^0.21.0` and `^1.0.0`) |
-| **Core Architecture** | Native EmDash plugin (`format: "native"`). Delegates schema generation to external packages `@jdevalk/seo-graph-core` and `@jdevalk/astro-seo-graph`. |
-| **Runtime Dependencies** | `@jdevalk/astro-seo-graph`, `@jdevalk/seo-graph-core` |
-| **Target Framework** | EmDash CMS + Astro |
-| **Key Upstream PRs** | [emdash#119](https://github.com/emdash-cms/emdash/pull/119) (page:metadata for anon visitors), [emdash#523](https://github.com/emdash-cms/emdash/pull/523) (NLWeb discovery link), [emdash#525](https://github.com/emdash-cms/emdash/discussions/525) (Fuzzy redirects 404 hook) |
+| Property                 | `jdevalk/emdash-plugin-seo`                                                                                                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Author**               | Joost de Valk (founder of Yoast SEO)                                                                                                                                                                                                                                             |
+| **Version**              | `0.12.0` (Supports EmDash `^0.21.0` and `^1.0.0`)                                                                                                                                                                                                                                |
+| **Core Architecture**    | Native EmDash plugin (`format: "native"`). Delegates schema generation to external packages `@jdevalk/seo-graph-core` and `@jdevalk/astro-seo-graph`.                                                                                                                            |
+| **Runtime Dependencies** | `@jdevalk/astro-seo-graph`, `@jdevalk/seo-graph-core`                                                                                                                                                                                                                            |
+| **Target Framework**     | EmDash CMS + Astro                                                                                                                                                                                                                                                               |
+| **Key Upstream PRs**     | [emdash#119](https://github.com/emdash-cms/emdash/pull/119) (page:metadata for anon visitors), [emdash#523](https://github.com/emdash-cms/emdash/pull/523) (NLWeb discovery link), [emdash#525](https://github.com/emdash-cms/emdash/discussions/525) (Fuzzy redirects 404 hook) |
 
 ### Key Modules in `jdevalk/emdash-plugin-seo`:
+
 - `src/index.ts`: Native plugin definition registering hooks (`page:metadata`, `content:afterPublish`, `content:afterSave`, `content:afterUnpublish`, `content:afterDelete`) and routes (`settings`, `settings/save`, `indexnow/key`, `llms/txt`, `schema/map`).
 - `src/admin.tsx`: React GUI for EmDash Admin settings with custom `BreadcrumbLabelsEditor` and `BreadcrumbRulesEditor`.
 - `src/admin-redirects.tsx`: React GUI for Fuzzy Redirects triage dashboard.
@@ -63,26 +64,27 @@ While our repository (`@emdash/plugin-seo`) already excels as an **Enterprise SE
 
 ## 3. Comparative Architecture Matrix
 
-| Feature / Domain | Joost de Valk (`jdevalk/emdash-plugin-seo`) | EmDash SEO Suite (`@emdash/plugin-seo`) | Integrated Synergy |
-|---|---|---|---|
-| **Runtime Dependencies** | External packages (`@jdevalk/seo-graph-core`, etc.) | **Zero external dependencies** | Retained zero-dependency native implementation for edge budget (<10ms CPU). |
-| **Admin UI (EmDash CMS)** | React pages (`admin.tsx`, `admin-redirects.tsx`) | Previously API routes only | **Cherry-picked!** Added `admin.tsx` and `admin-redirects.tsx` via `adminEntry`. |
-| **Collection Discovery** | Dynamic via `SchemaRegistry` and `urlPattern` | Previously static collection array | **Cherry-picked!** Dynamic `SchemaRegistry` enumeration across any custom collection. |
-| **URL Resolution & i18n** | `buildPageUrl` with Astro i18n prefixing | Basic path concatenation | **Cherry-picked!** Added robust `buildPageUrl` with pattern validation. |
-| **`llms.txt` Generation** | Dynamic per-collection markdown | Curated static overview + deep `llms-full.txt` | **Cherry-picked!** Dynamic collection crawler for `llms.txt` + deep documentation in `llms-full.txt`. |
-| **Breadcrumbs** | Suppresses `/page/N/` & `/YYYY/MM/`, custom labels/rules | Category injection, basic slug formatting | **Cherry-picked!** Added noise segment skipping + segment labels + pageType rules. |
-| **IndexNow Protocol** | 60s debounce, KV tombstone, key route | 60s debounce, KV tombstone, API submit | **Cherry-picked!** Added `getIndexNowKeyFileContent` for `/<key>.txt` verification. |
-| **NLWeb Agent Link** | `<link rel="nlweb" href="...">` | `<link rel="nlweb" href="...">` | Maintained in `handlePageMetadata` and wired to Admin settings. |
-| **WordPress Migration** | None | **Full Suite** (Rank Math, Yoast, Kadence, TOC & FAQ extraction) | Maintained enterprise WordPress migration hooks and auto-sanitization. |
-| **Content Analyzer** | None | **Full Suite** (Live scoring, keyword density, heading hierarchy) | Maintained in `@emdash/plugin-seo/analyzer`. |
-| **Internal Link Graph** | None | **Full Suite** (Internal link discovery & orphan page detection) | Maintained in `@emdash/plugin-seo`. |
-| **Astro UI Components** | None (Metadata hook only) | `<SeoHead>`, `<Breadcrumbs>`, `<TableOfContents>`, `<FaqBlock>` | Maintained rich client components with microdata and accessible ARIA markup. |
+| Feature / Domain          | Joost de Valk (`jdevalk/emdash-plugin-seo`)              | EmDash SEO Suite (`@emdash/plugin-seo`)                           | Integrated Synergy                                                                                    |
+| ------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Runtime Dependencies**  | External packages (`@jdevalk/seo-graph-core`, etc.)      | **Zero external dependencies**                                    | Retained zero-dependency native implementation for edge budget (<10ms CPU).                           |
+| **Admin UI (EmDash CMS)** | React pages (`admin.tsx`, `admin-redirects.tsx`)         | Previously API routes only                                        | **Cherry-picked!** Added `admin.tsx` and `admin-redirects.tsx` via `adminEntry`.                      |
+| **Collection Discovery**  | Dynamic via `SchemaRegistry` and `urlPattern`            | Previously static collection array                                | **Cherry-picked!** Dynamic `SchemaRegistry` enumeration across any custom collection.                 |
+| **URL Resolution & i18n** | `buildPageUrl` with Astro i18n prefixing                 | Basic path concatenation                                          | **Cherry-picked!** Added robust `buildPageUrl` with pattern validation.                               |
+| **`llms.txt` Generation** | Dynamic per-collection markdown                          | Curated static overview + deep `llms-full.txt`                    | **Cherry-picked!** Dynamic collection crawler for `llms.txt` + deep documentation in `llms-full.txt`. |
+| **Breadcrumbs**           | Suppresses `/page/N/` & `/YYYY/MM/`, custom labels/rules | Category injection, basic slug formatting                         | **Cherry-picked!** Added noise segment skipping + segment labels + pageType rules.                    |
+| **IndexNow Protocol**     | 60s debounce, KV tombstone, key route                    | 60s debounce, KV tombstone, API submit                            | **Cherry-picked!** Added `getIndexNowKeyFileContent` for `/<key>.txt` verification.                   |
+| **NLWeb Agent Link**      | `<link rel="nlweb" href="...">`                          | `<link rel="nlweb" href="...">`                                   | Maintained in `handlePageMetadata` and wired to Admin settings.                                       |
+| **WordPress Migration**   | None                                                     | **Full Suite** (Rank Math, Yoast, Kadence, TOC & FAQ extraction)  | Maintained enterprise WordPress migration hooks and auto-sanitization.                                |
+| **Content Analyzer**      | None                                                     | **Full Suite** (Live scoring, keyword density, heading hierarchy) | Maintained in `@emdash/plugin-seo/analyzer`.                                                          |
+| **Internal Link Graph**   | None                                                     | **Full Suite** (Internal link discovery & orphan page detection)  | Maintained in `@emdash/plugin-seo`.                                                                   |
+| **Astro UI Components**   | None (Metadata hook only)                                | `<SeoHead>`, `<Breadcrumbs>`, `<TableOfContents>`, `<FaqBlock>`   | Maintained rich client components with microdata and accessible ARIA markup.                          |
 
 ---
 
 ## 4. Cherry-Picking Decisions & Trade-Offs
 
 ### ✅ What We Cherry-Picked:
+
 1. **EmDash Admin React GUI (`src/admin.tsx` & `src/admin-redirects.tsx`)**:
    - Brings first-class UI into `/_emdash/admin` under **SEO** and **Fuzzy Redirects**.
    - Enables non-technical users to configure site representation (Person vs Org), title separator, social profiles, breadcrumb labels, and review 404 suggestions directly in EmDash.
@@ -99,10 +101,11 @@ While our repository (`@emdash/plugin-seo`) already excels as an **Enterprise SE
    - Registered `settings`, `settings/save`, `indexnow/key`, `schema/map`, and `llms/txt`.
 
 ### ❌ What We Intentionally Rejected or Adapted:
+
 1. **External NPM Packages (`@jdevalk/seo-graph-core` & `@jdevalk/astro-seo-graph`)**:
-   - *Rationale:* Pulling in external graph packages increases bundle size and supply-chain surface area. Our existing native schema builder (`src/engine/schema-builder.ts`) already outputs connected JSON-LD graphs with sub-millisecond execution on Cloudflare Workers.
+   - _Rationale:_ Pulling in external graph packages increases bundle size and supply-chain surface area. Our existing native schema builder (`src/engine/schema-builder.ts`) already outputs connected JSON-LD graphs with sub-millisecond execution on Cloudflare Workers.
 2. **Dropping WordPress Importers or Content Analyzer**:
-   - *Rationale:* Joost's plugin is solely an EmDash metadata contributor. Our suite provides enterprise WordPress parity and site-wide auditing which are core value propositions of this repository.
+   - _Rationale:_ Joost's plugin is solely an EmDash metadata contributor. Our suite provides enterprise WordPress parity and site-wide auditing which are core value propositions of this repository.
 
 ---
 
@@ -113,10 +116,9 @@ While our repository (`@emdash/plugin-seo`) already excels as an **Enterprise SE
 Located in [`packages/emdash-seo/src/admin.tsx`](../packages/emdash-seo/src/admin.tsx) and [`packages/emdash-seo/src/admin-redirects.tsx`](../packages/emdash-seo/src/admin-redirects.tsx).
 
 The plugin exports `adminEntry` in `seoPlugin()` and registers admin pages:
+
 ```ts
-adminPages: [
-  { path: '/settings', label: 'WebABC SEO', icon: 'globe' },
-]
+adminPages: [{ path: "/settings", label: "WebABC SEO", icon: "globe" }];
 ```
 
 - **Settings Page:** Manages site identity (Person or Organization), title separator (`—`, `|`, `-`, `·`), default meta description, author bio, social media profiles, and AI discovery settings. Includes interactive JSON editors for breadcrumb segment label overrides and page type rules.
@@ -129,24 +131,25 @@ Located in [`packages/emdash-seo/src/engine/urls.ts`](../packages/emdash-seo/src
 ```ts
 export function buildPageUrl(input: BuildPageUrlInput): string | null {
   const { locale, slug, siteUrl, cfg, urlPattern } = input;
-  if (!urlPattern || !urlPattern.includes('{slug}')) return null;
+  if (!urlPattern || !urlPattern.includes("{slug}")) return null;
 
-  let path = urlPattern.replace('{slug}', slug);
+  let path = urlPattern.replace("{slug}", slug);
   if (/\{[^}]+\}/.test(path)) return null;
 
   if (cfg) {
-    const shouldPrefix = locale !== cfg.defaultLocale || cfg.prefixDefaultLocale === true;
+    const shouldPrefix =
+      locale !== cfg.defaultLocale || cfg.prefixDefaultLocale === true;
     if (shouldPrefix) {
-      if (!path.startsWith('/')) path = `/${path}`;
+      if (!path.startsWith("/")) path = `/${path}`;
       path = `/${locale}${path}`;
     }
   }
 
-  if (!path.startsWith('/')) path = `/${path}`;
-  path = path.toLowerCase().replace(/\/+/g, '/');
-  if (!path.endsWith('/')) path += '/';
+  if (!path.startsWith("/")) path = `/${path}`;
+  path = path.toLowerCase().replace(/\/+/g, "/");
+  if (!path.endsWith("/")) path += "/";
 
-  const origin = siteUrl.replace(/\/+$/, '');
+  const origin = siteUrl.replace(/\/+$/, "");
   return `${origin}${path}`;
 }
 ```
@@ -186,6 +189,7 @@ Located in [`packages/emdash-seo/src/engine/indexnow.ts`](../packages/emdash-seo
 All quality assurance checks pass with zero errors:
 
 ### Vitest Test Suites
+
 ```bash
 $ vitest run
  ✓ tests/fuzzy-matcher.test.ts (5 tests)
@@ -203,6 +207,7 @@ Test Files  8 passed (8)
 ```
 
 ### TypeScript & Astro Diagnostics
+
 ```bash
 $ pnpm run typecheck
 Result (66 files): 
@@ -212,15 +217,18 @@ Result (66 files):
 ```
 
 ### ESLint Flat Configuration
+
 ```bash
 $ pnpm run lint
 # 0 errors, 0 warnings
 ```
 
 ### Cloudflare Workers Production Bundle
+
 ```bash
 $ pnpm run build
 Server built in 3.03s
 [emdash] Build complete
 ```
+
 Output compiles cleanly to `dist/` targeting the Cloudflare Workers edge environment.

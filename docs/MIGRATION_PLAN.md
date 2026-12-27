@@ -9,30 +9,36 @@ This document outlines the systematic, zero-downtime migration strategy for tran
 ## 2. Source Site Audit & Inventory Strategy
 
 ### 2.1 Stack Assessment
-* **CMS:** WordPress (v5.6+)
-* **Themes & Page Builders:** Block themes, classic themes, Kadence, Elementor, or Gutenberg
-* **SEO Plugins:** Rank Math SEO (Free/Pro), Yoast SEO (Free/Premium), All in One SEO, or SEOPress
-* **Target Runtime:** Cloudflare Workers (Free & Paid tiers), D1 Database, R2 Object Storage
+
+- **CMS:** WordPress (v5.6+)
+- **Themes & Page Builders:** Block themes, classic themes, Kadence, Elementor, or Gutenberg
+- **SEO Plugins:** Rank Math SEO (Free/Pro), Yoast SEO (Free/Premium), All in One SEO, or SEOPress
+- **Target Runtime:** Cloudflare Workers (Free & Paid tiers), D1 Database, R2 Object Storage
 
 ### 2.2 Content Classification & URL Map
+
 A thorough migration classifies the existing site inventory into structured EmDash collections:
 
 #### Core Landing Pages
-* `/` — Homepage (hero, value propositions, social proof, reviews, FAQs)
-* `/pricing/` — Transparent pricing tables and packages
-* `/gallery/` / `/portfolio/` — Case studies and portfolio showcase
-* `/faq/` — Comprehensive question and answer repository
-* `/contact-us/` — Contact information, location maps, inquiry forms
-* `/terms/` & `/privacy-policy/` — Legal terms and policies
+
+- `/` — Homepage (hero, value propositions, social proof, reviews, FAQs)
+- `/pricing/` — Transparent pricing tables and packages
+- `/gallery/` / `/portfolio/` — Case studies and portfolio showcase
+- `/faq/` — Comprehensive question and answer repository
+- `/contact-us/` — Contact information, location maps, inquiry forms
+- `/terms/` & `/privacy-policy/` — Legal terms and policies
 
 #### Primary Service / Product Pages
-* `/{service-slug}/` — Dedicated landing pages with schema-rich structured data (`LocalBusiness`, `Service`, `OfferCatalog`).
+
+- `/{service-slug}/` — Dedicated landing pages with schema-rich structured data (`LocalBusiness`, `Service`, `OfferCatalog`).
 
 #### Category & Taxonomy Subpages
-* `/{service-slug}/{sub-region}/` or `/{parent-category}/{child-category}/` — Hierarchical landing pages with automated breadcrumbs.
+
+- `/{service-slug}/{sub-region}/` or `/{parent-category}/{child-category}/` — Hierarchical landing pages with automated breadcrumbs.
 
 #### Articles & Guides (`/blog/` or `/{slug}/`)
-* Editorial content and tutorials preserved with original permalink structures and author attributions.
+
+- Editorial content and tutorials preserved with original permalink structures and author attributions.
 
 ---
 
@@ -91,13 +97,14 @@ In EmDash (`seed/seed.json` & D1 tables), content is structured into three clean
 ## 4. URL Preservation & Redirection Strategy
 
 To protect existing search engine rankings and domain equity:
+
 1. **Zero URL Mutation:**
-   * Every WordPress post, page, and service retains its exact slug and trailing slash behavior (handled via Astro middleware).
+   - Every WordPress post, page, and service retains its exact slug and trailing slash behavior (handled via Astro middleware).
 2. **Edge Redirection Matrix:**
-   * WordPress redirect tables (such as `wp_rank_math_redirections`) are extracted and loaded into Cloudflare D1.
-   * Astro middleware evaluates incoming URLs at the edge ($<1\text{ms}$) before route matching:
-     * If matched, sends an instant `301 Moved Permanently`.
-     * If 404, increments the hit counter in `seo_404_logs` for real-time monitoring and 404 recovery.
+   - WordPress redirect tables (such as `wp_rank_math_redirections`) are extracted and loaded into Cloudflare D1.
+   - Astro middleware evaluates incoming URLs at the edge ($<1\text{ms}$) before route matching:
+     - If matched, sends an instant `301 Moved Permanently`.
+     - If 404, increments the hit counter in `seo_404_logs` for real-time monitoring and 404 recovery.
 
 ---
 
@@ -105,14 +112,14 @@ To protect existing search engine rankings and domain equity:
 
 WordPress block elements are parsed and transformed during migration:
 
-| WordPress / Block Element | Transformation in EmDash & Astro |
-| :--- | :--- |
-| `<!-- wp:rank-math/faq-block -->` / `div#rank-math-faq` / Kadence Accordions | Auto-extracted into structured `data.seo.faqs` by the `content:beforeSave` hook and rendered via `<FaqBlock.astro>` with Google `FAQPage` schema |
-| `<!-- wp:rank-math/toc-block -->` / `#rank-math-toc` | Detected and cleanly stripped from post body by `content:beforeSave`, dynamically rendered via `<TableOfContents.astro>` with heading slug anchors and Google `ItemList` jump links |
-| `wp:kadence/rowlayout` / Gutenberg columns | Responsive CSS Grid / Flexbox Astro container (`Container.astro`) |
-| `wp:image` | Astro `<Image />` component with automated WebP/AVIF format and responsive `srcset` |
-| Info Box & Icons | Modern SVG feature badges with zero runtime CSS overhead |
-| Form Plugins | Modern Astro server endpoint `/api/contact` posting directly to email / CRM |
+| WordPress / Block Element                                                    | Transformation in EmDash & Astro                                                                                                                                                    |
+| :--------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<!-- wp:rank-math/faq-block -->` / `div#rank-math-faq` / Kadence Accordions | Auto-extracted into structured `data.seo.faqs` by the `content:beforeSave` hook and rendered via `<FaqBlock.astro>` with Google `FAQPage` schema                                    |
+| `<!-- wp:rank-math/toc-block -->` / `#rank-math-toc`                         | Detected and cleanly stripped from post body by `content:beforeSave`, dynamically rendered via `<TableOfContents.astro>` with heading slug anchors and Google `ItemList` jump links |
+| `wp:kadence/rowlayout` / Gutenberg columns                                   | Responsive CSS Grid / Flexbox Astro container (`Container.astro`)                                                                                                                   |
+| `wp:image`                                                                   | Astro `<Image />` component with automated WebP/AVIF format and responsive `srcset`                                                                                                 |
+| Info Box & Icons                                                             | Modern SVG feature badges with zero runtime CSS overhead                                                                                                                            |
+| Form Plugins                                                                 | Modern Astro server endpoint `/api/contact` posting directly to email / CRM                                                                                                         |
 
 ---
 

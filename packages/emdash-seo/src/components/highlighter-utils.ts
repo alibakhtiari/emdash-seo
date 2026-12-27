@@ -1,10 +1,10 @@
-import * as React from 'react';
+import * as React from "react";
 import type {
   DetailedReadabilityReport,
   SentenceAnalysis,
   SentenceDifficulty,
   SentenceComplexWord,
-} from '../types.js';
+} from "../types.js";
 
 export interface FilterOptions {
   hardSentences: boolean;
@@ -19,7 +19,7 @@ export interface LiveSentenceHighlighterProps {
   onContentChange?: (content: string) => void;
   report?: DetailedReadabilityReport;
   showEditor?: boolean;
-  defaultViewMode?: 'split' | 'preview' | 'editor';
+  defaultViewMode?: "split" | "preview" | "editor";
   className?: string;
   style?: React.CSSProperties;
 }
@@ -29,9 +29,11 @@ export interface LiveSentenceHighlighterProps {
  * - 'hard': Yellow (#fef08a)
  * - 'very-hard': Soft Red/Coral (#fecaca)
  */
-export function getDifficultyBackgroundColor(difficulty: SentenceDifficulty): string | undefined {
-  if (difficulty === 'very-hard') return '#fecaca';
-  if (difficulty === 'hard') return '#fef08a';
+export function getDifficultyBackgroundColor(
+  difficulty: SentenceDifficulty,
+): string | undefined {
+  if (difficulty === "very-hard") return "#fecaca";
+  if (difficulty === "hard") return "#fef08a";
   return undefined;
 }
 
@@ -42,46 +44,51 @@ export function getSentenceHighlightStyle(
   sentence: SentenceAnalysis,
   filters: FilterOptions,
   isFocusMode: boolean = false,
-  isSelected: boolean = false
+  isSelected: boolean = false,
 ): React.CSSProperties {
   const style: React.CSSProperties = {
-    transition: 'all 0.15s ease',
+    transition: "all 0.15s ease",
     borderRadius: 3,
-    padding: '1px 2px',
-    margin: '0 1px',
-    cursor: 'pointer',
-    display: 'inline',
+    padding: "1px 2px",
+    margin: "0 1px",
+    cursor: "pointer",
+    display: "inline",
   };
 
-  const applyHard = filters.hardSentences && sentence.difficulty === 'hard';
-  const applyVeryHard = filters.veryHardSentences && sentence.difficulty === 'very-hard';
+  const applyHard = filters.hardSentences && sentence.difficulty === "hard";
+  const applyVeryHard =
+    filters.veryHardSentences && sentence.difficulty === "very-hard";
   const applyPassive = filters.passiveVoice && sentence.isPassive;
 
   if (applyVeryHard) {
-    style.backgroundColor = '#fecaca';
-    style.color = '#7f1d1d';
+    style.backgroundColor = "#fecaca";
+    style.color = "#7f1d1d";
   } else if (applyHard) {
-    style.backgroundColor = '#fef08a';
-    style.color = '#713f12';
+    style.backgroundColor = "#fef08a";
+    style.color = "#713f12";
   }
 
   if (applyPassive) {
-    style.textDecoration = 'underline dotted #6366f1';
-    style.textDecorationThickness = '2px';
-    style.textUnderlineOffset = '3px';
+    style.textDecoration = "underline dotted #6366f1";
+    style.textDecorationThickness = "2px";
+    style.textUnderlineOffset = "3px";
   }
 
   if (isFocusMode) {
-    const hasActiveHighlight = applyHard || applyVeryHard || applyPassive || (filters.complexWords && (sentence.complexWords?.length ?? 0) > 0);
+    const hasActiveHighlight =
+      applyHard ||
+      applyVeryHard ||
+      applyPassive ||
+      (filters.complexWords && (sentence.complexWords?.length ?? 0) > 0);
     if (!isSelected && !hasActiveHighlight) {
       style.opacity = 0.35;
     } else if (isSelected) {
-      style.outline = '2px solid #3b82f6';
-      style.outlineOffset = '1px';
+      style.outline = "2px solid #3b82f6";
+      style.outlineOffset = "1px";
     }
   } else if (isSelected) {
-    style.outline = '2px solid #3b82f6';
-    style.outlineOffset = '1px';
+    style.outline = "2px solid #3b82f6";
+    style.outlineOffset = "1px";
   }
 
   return style;
@@ -92,12 +99,12 @@ export function getSentenceHighlightStyle(
  */
 export function getDifficultyLabel(difficulty: SentenceDifficulty): string {
   switch (difficulty) {
-    case 'very-hard':
-      return 'Very Hard to Read';
-    case 'hard':
-      return 'Hard to Read';
+    case "very-hard":
+      return "Very Hard to Read";
+    case "hard":
+      return "Hard to Read";
     default:
-      return 'Standard Reading';
+      return "Standard Reading";
   }
 }
 
@@ -107,33 +114,43 @@ export function getDifficultyLabel(difficulty: SentenceDifficulty): string {
 export function generateSentenceSuggestion(sentence: SentenceAnalysis): string {
   const suggestions: string[] = [];
 
-  if (sentence.difficulty === 'very-hard') {
-    suggestions.push(`Split this sentence into 2 or 3 shorter sentences (${sentence.wordCount} words detected, target: < 20).`);
-  } else if (sentence.difficulty === 'hard') {
-    suggestions.push(`Consider simplifying this sentence (${sentence.wordCount} words detected).`);
+  if (sentence.difficulty === "very-hard") {
+    suggestions.push(
+      `Split this sentence into 2 or 3 shorter sentences (${sentence.wordCount} words detected, target: < 20).`,
+    );
+  } else if (sentence.difficulty === "hard") {
+    suggestions.push(
+      `Consider simplifying this sentence (${sentence.wordCount} words detected).`,
+    );
   }
 
   if (sentence.isPassive) {
-    const phrases = sentence.passivePhrases?.join(', ');
-    suggestions.push(`Passive voice detected${phrases ? ` ("${phrases}")` : ''}. State who or what is performing the action.`);
+    const phrases = sentence.passivePhrases?.join(", ");
+    suggestions.push(
+      `Passive voice detected${phrases ? ` ("${phrases}")` : ""}. State who or what is performing the action.`,
+    );
   }
 
   if (sentence.complexWords && sentence.complexWords.length > 0) {
     const list = sentence.complexWords
-      .map((cw) => `${cw.word}${cw.alternative ? ` → "${cw.alternative}"` : ''}`)
-      .join(', ');
+      .map(
+        (cw) => `${cw.word}${cw.alternative ? ` → "${cw.alternative}"` : ""}`,
+      )
+      .join(", ");
     suggestions.push(`Simplify complex word(s): ${list}.`);
   }
 
   if (sentence.consecutiveStarterWarning && sentence.starterWord) {
-    suggestions.push(`Vary sentence openers: several consecutive sentences begin with "${sentence.starterWord}".`);
+    suggestions.push(
+      `Vary sentence openers: several consecutive sentences begin with "${sentence.starterWord}".`,
+    );
   }
 
   if (suggestions.length === 0) {
-    return 'Great job! This sentence is clear, active, and easy to read.';
+    return "Great job! This sentence is clear, active, and easy to read.";
   }
 
-  return suggestions.join(' ');
+  return suggestions.join(" ");
 }
 
 /**
@@ -143,21 +160,21 @@ export function tokenizeSentence(
   sentenceText: string,
   complexWords: SentenceComplexWord[] | undefined,
   highlightComplex: boolean,
-  onHoverComplex?: (word: SentenceComplexWord | null) => void
+  onHoverComplex?: (word: SentenceComplexWord | null) => void,
 ): React.ReactNode[] {
   if (!highlightComplex || !complexWords || complexWords.length === 0) {
     return [sentenceText];
   }
 
   const escapedWords = complexWords
-    .map((cw) => cw.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .map((cw) => cw.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .filter(Boolean);
 
   if (escapedWords.length === 0) {
     return [sentenceText];
   }
 
-  const regex = new RegExp(`\\b(${escapedWords.join('|')})\\b`, 'gi');
+  const regex = new RegExp(`\\b(${escapedWords.join("|")})\\b`, "gi");
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -171,12 +188,12 @@ export function tokenizeSentence(
     }
 
     const matchedInfo = complexWords.find(
-      (cw) => cw.word.toLowerCase() === matchedWord.toLowerCase()
+      (cw) => cw.word.toLowerCase() === matchedWord.toLowerCase(),
     );
 
     parts.push(
       React.createElement(
-        'span',
+        "span",
         {
           key: `cw-${matchIndex}`,
           title: matchedInfo?.alternative
@@ -185,16 +202,16 @@ export function tokenizeSentence(
           onMouseEnter: () => onHoverComplex?.(matchedInfo ?? null),
           onMouseLeave: () => onHoverComplex?.(null),
           style: {
-            textDecoration: 'underline wavy #06b6d4',
-            textDecorationThickness: '2px',
-            textUnderlineOffset: '3px',
-            color: '#0e7490',
+            textDecoration: "underline wavy #06b6d4",
+            textDecorationThickness: "2px",
+            textUnderlineOffset: "3px",
+            color: "#0e7490",
             fontWeight: 500,
-            cursor: 'help',
+            cursor: "help",
           },
         },
-        matchedWord
-      )
+        matchedWord,
+      ),
     );
 
     lastIndex = matchIndex + matchedWord.length;

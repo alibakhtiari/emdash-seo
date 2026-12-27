@@ -5,8 +5,8 @@
  * Serves XML (/schemamap.xml) or JSON (/_emdash/api/seo/schema-map).
  */
 
-import type { SeoPluginOptions } from '../types.js';
-import { buildPageUrl } from '../engine/urls.js';
+import type { SeoPluginOptions } from "../types.js";
+import { buildPageUrl } from "../engine/urls.js";
 
 export interface SchemaMapItem {
   url: string;
@@ -19,9 +19,9 @@ export interface SchemaMapItem {
  */
 export async function listPublishedSchemaUrls(
   ctx: any,
-  options: SeoPluginOptions
+  options: SeoPluginOptions,
 ): Promise<SchemaMapItem[]> {
-  const siteUrl = options.siteUrl.replace(/\/+$/, '');
+  const siteUrl = options.siteUrl.replace(/\/+$/, "");
   const items: SchemaMapItem[] = [];
 
   if (ctx?.content) {
@@ -30,8 +30,8 @@ export async function listPublishedSchemaUrls(
       let collections: Array<{ slug: string; urlPattern?: string }> = [];
 
       try {
-        const { SchemaRegistry } = await import('emdash');
-        const { getDb } = await import('emdash/runtime');
+        const { SchemaRegistry } = await import("emdash");
+        const { getDb } = await import("emdash/runtime");
         const db = await getDb?.();
         if (db) {
           const registry = new SchemaRegistry(db);
@@ -42,18 +42,18 @@ export async function listPublishedSchemaUrls(
       }
 
       const cfg = {
-        locales: ['en'],
-        defaultLocale: 'en',
+        locales: ["en"],
+        defaultLocale: "en",
         prefixDefaultLocale: false,
       };
 
       try {
-        const { isI18nEnabled, getI18nConfig } = await import('emdash');
+        const { isI18nEnabled, getI18nConfig } = await import("emdash");
         if (isI18nEnabled?.() && getI18nConfig?.()) {
           const c = getI18nConfig();
           if (c) {
-            cfg.locales = c.locales || ['en'];
-            cfg.defaultLocale = c.defaultLocale || 'en';
+            cfg.locales = c.locales || ["en"];
+            cfg.defaultLocale = c.defaultLocale || "en";
             cfg.prefixDefaultLocale = !!c.prefixDefaultLocale;
           }
         }
@@ -64,14 +64,16 @@ export async function listPublishedSchemaUrls(
       // If no collections found dynamically, use standard defaults
       if (!collections || collections.length === 0) {
         collections = [
-          { slug: 'posts', urlPattern: '/posts/{slug}' },
-          { slug: 'services', urlPattern: '/services/{slug}' },
-          { slug: 'pages', urlPattern: '/{slug}' },
+          { slug: "posts", urlPattern: "/posts/{slug}" },
+          { slug: "services", urlPattern: "/services/{slug}" },
+          { slug: "pages", urlPattern: "/{slug}" },
         ];
       }
 
       for (const col of collections) {
-        const urlPattern = col.urlPattern || (col.slug === 'pages' ? '/{slug}' : `/${col.slug}/{slug}`);
+        const urlPattern =
+          col.urlPattern ||
+          (col.slug === "pages" ? "/{slug}" : `/${col.slug}/{slug}`);
         let cursor: string | undefined;
         let count = 0;
 
@@ -79,7 +81,7 @@ export async function listPublishedSchemaUrls(
           const page = await ctx.content.list(col.slug, {
             limit: 100,
             cursor,
-            where: { status: 'published' },
+            where: { status: "published" },
           });
 
           if (!page || !page.items) break;
@@ -104,7 +106,10 @@ export async function listPublishedSchemaUrls(
             items.push({
               url,
               collection: col.slug,
-              updatedAt: typeof updatedAt === 'string' ? updatedAt : new Date(updatedAt).toISOString(),
+              updatedAt:
+                typeof updatedAt === "string"
+                  ? updatedAt
+                  : new Date(updatedAt).toISOString(),
             });
           }
 
@@ -121,7 +126,7 @@ export async function listPublishedSchemaUrls(
   if (items.length === 0) {
     items.push({
       url: `${siteUrl}/`,
-      collection: 'pages',
+      collection: "pages",
       updatedAt: new Date().toISOString(),
     });
   }
@@ -132,20 +137,26 @@ export async function listPublishedSchemaUrls(
 /**
  * Render Schema Map in XML or JSON format.
  */
-export async function renderSchemaMap(ctx: any, options: SeoPluginOptions): Promise<Response> {
+export async function renderSchemaMap(
+  ctx: any,
+  options: SeoPluginOptions,
+): Promise<Response> {
   const items = await listPublishedSchemaUrls(ctx, options);
 
   const req = ctx?.request || ctx?.req;
-  const acceptHeader = req?.headers?.get?.('accept') || '';
-  const url = req?.url || '';
-  const wantsJson = acceptHeader.includes('application/json') || url.includes('json') || url.includes('/api/');
+  const acceptHeader = req?.headers?.get?.("accept") || "";
+  const url = req?.url || "";
+  const wantsJson =
+    acceptHeader.includes("application/json") ||
+    url.includes("json") ||
+    url.includes("/api/");
 
   if (wantsJson) {
     return new Response(JSON.stringify({ items }, null, 2), {
       status: 200,
       headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, max-age=3600, s-maxage=3600",
       },
     });
   }
@@ -153,17 +164,18 @@ export async function renderSchemaMap(ctx: any, options: SeoPluginOptions): Prom
   // XML format
   const xmlUrls = items
     .map(
-      (item) => `  <url>\n    <loc>${item.url}</loc>\n    <lastmod>${item.updatedAt}</lastmod>\n  </url>`
+      (item) =>
+        `  <url>\n    <loc>${item.url}</loc>\n    <lastmod>${item.updatedAt}</lastmod>\n  </url>`,
     )
-    .join('\n');
+    .join("\n");
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xmlUrls}\n</urlset>`;
 
   return new Response(xml, {
     status: 200,
     headers: {
-      'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+      "Content-Type": "application/xml; charset=utf-8",
+      "Cache-Control": "public, max-age=3600, s-maxage=3600",
     },
   });
 }

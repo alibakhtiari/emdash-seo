@@ -16,13 +16,7 @@
       "label": "Cleaning Services",
       "labelSingular": "Service",
       "urlPattern": "/{slug}",
-      "supports": [
-        "drafts",
-        "revisions",
-        "preview",
-        "search",
-        "seo"
-      ],
+      "supports": ["drafts", "revisions", "preview", "search", "seo"],
       "fields": [
         {
           "slug": "title",
@@ -156,13 +150,7 @@
       "label": "Pages",
       "labelSingular": "Page",
       "urlPattern": "/{slug}",
-      "supports": [
-        "drafts",
-        "revisions",
-        "preview",
-        "search",
-        "seo"
-      ],
+      "supports": ["drafts", "revisions", "preview", "search", "seo"],
       "fields": [
         {
           "slug": "title",
