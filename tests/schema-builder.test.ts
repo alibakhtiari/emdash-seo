@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { buildConnectedSchemaGraph } from "../packages/emdash-seo/src/engine/schema-builder.js";
 import { DEFAULT_LOCAL_BUSINESS } from "../packages/emdash-seo/src/config.js";
 
@@ -14,24 +14,34 @@ describe("Connected JSON-LD Schema Builder", () => {
       breadcrumbs: [
         { name: "Home", item: "https://example.com/" },
         { name: "Services", item: "https://example.com/services/" },
-        { name: "Web Development", url: "https://example.com/services/web-development/" },
+        {
+          name: "Web Development",
+          url: "https://example.com/services/web-development/",
+        },
       ],
       faqs: [
-        { question: "How long does deployment take?", answer: "Usually under a minute." },
+        {
+          question: "How long does deployment take?",
+          answer: "Usually under a minute.",
+        },
       ],
-      toc: [
-        { id: "pricing", text: "Pricing", level: 2 },
-      ],
+      toc: [{ id: "pricing", text: "Pricing", level: 2 }],
     });
 
     expect(graph["@context"]).toBe("https://schema.org");
     expect(Array.isArray(graph["@graph"])).toBe(true);
 
     const nodes = graph["@graph"] as any[];
-    const types = nodes.map((n) => (Array.isArray(n["@type"]) ? n["@type"].join(",") : n["@type"]));
+    const types = nodes.map((n) =>
+      Array.isArray(n["@type"]) ? n["@type"].join(",") : n["@type"],
+    );
 
     expect(types.some((t) => t.includes("WebSite"))).toBe(true);
-    expect(types.some((t) => t.includes("LocalBusiness") || t.includes("Organization"))).toBe(true);
+    expect(
+      types.some(
+        (t) => t.includes("LocalBusiness") || t.includes("Organization"),
+      ),
+    ).toBe(true);
     expect(types.some((t) => t.includes("WebPage"))).toBe(true);
     expect(types.some((t) => t.includes("BreadcrumbList"))).toBe(true);
     expect(types.some((t) => t.includes("FAQPage"))).toBe(true);
@@ -54,16 +64,25 @@ describe("LocalBusiness subtype inference", () => {
       description: "Home.",
       business: DEFAULT_LOCAL_BUSINESS,
     };
-    const orgOf = (g: any) => (g["@graph"] as any[]).find((n) => n["@id"].includes("#organization"))["@type"];
-    expect(orgOf(buildConnectedSchemaGraph({ ...base, title: "Luigi's Restaurant" }))).toContain("Restaurant");
-    expect(orgOf(buildConnectedSchemaGraph({ ...base, title: "Welcome" }))).toEqual(["LocalBusiness", "Organization"]);
+    const orgOf = (g: any) =>
+      (g["@graph"] as any[]).find((n) => n["@id"].includes("#organization"))[
+        "@type"
+      ];
+    expect(
+      orgOf(
+        buildConnectedSchemaGraph({ ...base, title: "Luigi's Restaurant" }),
+      ),
+    ).toContain("Restaurant");
+    expect(
+      orgOf(buildConnectedSchemaGraph({ ...base, title: "Welcome" })),
+    ).toEqual(["LocalBusiness", "Organization"]);
     expect(
       orgOf(
         buildConnectedSchemaGraph({
           ...base,
           business: { ...DEFAULT_LOCAL_BUSINESS, businessType: "Dentist" },
-        })
-      )
+        }),
+      ),
     ).toContain("Dentist");
   });
 });
@@ -81,9 +100,20 @@ describe("Product commerce fields", () => {
     const graph = buildConnectedSchemaGraph({
       ...base,
       pathname: "/products/widget/",
-      seo: { focusKeywords: [], noIndex: false, noFollow: false, schemaType: "Product", sku: "W-1", gtin: "123", brand: "Acme", price: 19.99 } as any,
+      seo: {
+        focusKeywords: [],
+        noIndex: false,
+        noFollow: false,
+        schemaType: "Product",
+        sku: "W-1",
+        gtin: "123",
+        brand: "Acme",
+        price: 19.99,
+      } as any,
     });
-    const product = (graph["@graph"] as any[]).find((n) => n["@type"] === "Product");
+    const product = (graph["@graph"] as any[]).find(
+      (n) => n["@type"] === "Product",
+    );
     expect(product.sku).toBe("W-1");
     expect(product.brand.name).toBe("Acme");
     expect(product.offers.price).toBe("19.99");
@@ -101,7 +131,11 @@ describe("Multi-location branches", () => {
       business: {
         ...DEFAULT_LOCAL_BUSINESS,
         locations: [
-          { name: "North Branch", telephone: "+441234", address: { addressLocality: "Leeds", addressCountry: "UK" } },
+          {
+            name: "North Branch",
+            telephone: "+441234",
+            address: { addressLocality: "Leeds", addressCountry: "UK" },
+          },
           { name: "South Branch" },
         ],
       },
@@ -109,7 +143,9 @@ describe("Multi-location branches", () => {
     const nodes = graph["@graph"] as any[];
     const org = nodes.find((n) => n["@id"].includes("#organization"));
     expect(org.department).toHaveLength(2);
-    const branches = nodes.filter((n) => String(n["@id"]).includes("#location-"));
+    const branches = nodes.filter((n) =>
+      String(n["@id"]).includes("#location-"),
+    );
     expect(branches).toHaveLength(2);
     expect(branches[0].parentOrganization["@id"]).toContain("#organization");
   });

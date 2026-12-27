@@ -1,5 +1,12 @@
-import { describe, it, expect } from "vitest";
-import { parseRankMathMeta, parseRankMathTitlesOptions, convertRankMathVariables, extractFaqsFromContent, detectRankMathToc, stripRankMathTocBlock } from "../packages/emdash-seo/src/importers/rankmath-importer.js";
+import { describe, it, expect } from "bun:test";
+import {
+  parseRankMathMeta,
+  parseRankMathTitlesOptions,
+  convertRankMathVariables,
+  extractFaqsFromContent,
+  detectRankMathToc,
+  stripRankMathTocBlock,
+} from "../packages/emdash-seo/src/importers/rankmath-importer.js";
 import { parseYoastMeta } from "../packages/emdash-seo/src/importers/yoast-importer.js";
 import { matchRedirect } from "../packages/emdash-seo/src/routes/redirects.js";
 
@@ -10,7 +17,8 @@ describe("WordPress Migration Engine & Importers", () => {
         rank_math_title: "Cloud Infrastructure Services | TechPro",
         rank_math_description: "Top-rated cloud infrastructure specialists.",
         rank_math_focus_keyword: "cloud infrastructure, devops automation",
-        rank_math_canonical_url: "https://example.com/services/cloud-infrastructure/",
+        rank_math_canonical_url:
+          "https://example.com/services/cloud-infrastructure/",
         rank_math_robots: ["noarchive", "nosnippet"],
         rank_math_facebook_title: "Social Cloud Infrastructure",
         rank_math_facebook_image: "https://example.com/social.jpg",
@@ -19,9 +27,16 @@ describe("WordPress Migration Engine & Importers", () => {
       const seo = parseRankMathMeta(wpMeta);
 
       expect(seo.metaTitle).toBe("Cloud Infrastructure Services | TechPro");
-      expect(seo.metaDescription).toBe("Top-rated cloud infrastructure specialists.");
-      expect(seo.focusKeywords).toEqual(["cloud infrastructure", "devops automation"]);
-      expect(seo.canonicalUrl).toBe("https://example.com/services/cloud-infrastructure/");
+      expect(seo.metaDescription).toBe(
+        "Top-rated cloud infrastructure specialists.",
+      );
+      expect(seo.focusKeywords).toEqual([
+        "cloud infrastructure",
+        "devops automation",
+      ]);
+      expect(seo.canonicalUrl).toBe(
+        "https://example.com/services/cloud-infrastructure/",
+      );
       expect(seo.noArchive).toBe(true);
       expect(seo.noSnippet).toBe(true);
       expect(seo.ogTitle).toBe("Social Cloud Infrastructure");
@@ -104,8 +119,18 @@ describe("WordPress Migration Engine & Importers", () => {
 
   describe("Edge Redirect Matcher", () => {
     const redirects = [
-      { from: "/services/carpet-cleaning", to: "/services/deep-cleaning/", statusCode: 301, matchType: "exact" as const },
-      { from: "/old-blog/*", to: "/posts/", statusCode: 301, matchType: "prefix" as const },
+      {
+        from: "/services/carpet-cleaning",
+        to: "/services/deep-cleaning/",
+        statusCode: 301,
+        matchType: "exact" as const,
+      },
+      {
+        from: "/old-blog/*",
+        to: "/posts/",
+        statusCode: 301,
+        matchType: "prefix" as const,
+      },
     ];
 
     it("matches exact path redirect", () => {
@@ -132,18 +157,25 @@ describe("WordPress Migration Engine & Importers", () => {
 
 describe("Rank Math titles-options import", () => {
   it("maps pt/tax/archive titles to plugin templates with variable conversion", () => {
-    expect(convertRankMathVariables("%title% %sep% %sitename%")).toBe("%title% %separator% %siteName%");
-    const { titleTemplates, descriptionTemplates } = parseRankMathTitlesOptions({
-      pt_post_title: "%title% %sep% %sitename%",
-      pt_post_description: "%excerpt%",
-      search_title: "",
-      date_archive_title: "%title% %sep% Archives",
-      unknown_key: "ignored",
-    });
+    expect(convertRankMathVariables("%title% %sep% %sitename%")).toBe(
+      "%title% %separator% %siteName%",
+    );
+    const { titleTemplates, descriptionTemplates } = parseRankMathTitlesOptions(
+      {
+        pt_post_title: "%title% %sep% %sitename%",
+        pt_post_description: "%excerpt%",
+        search_title: "",
+        date_archive_title: "%title% %sep% Archives",
+        unknown_key: "ignored",
+      },
+    );
     expect(titleTemplates.post).toBe("%title% %separator% %siteName%");
     expect(descriptionTemplates.post).toBe("%excerpt%");
     expect(titleTemplates.search).toBeUndefined();
     expect(titleTemplates.dateArchive).toContain("Archives");
-    expect(parseRankMathTitlesOptions(null as any)).toEqual({ titleTemplates: {}, descriptionTemplates: {} });
+    expect(parseRankMathTitlesOptions(null as any)).toEqual({
+      titleTemplates: {},
+      descriptionTemplates: {},
+    });
   });
 });

@@ -1,7 +1,15 @@
-import { describe, it, expect } from "vitest";
-import { renderSitemap, generateSitemapXml, generateNewsSitemapXml, extractContentVideos } from "../packages/emdash-seo/src/routes/sitemap.js";
+import { describe, it, expect } from "bun:test";
+import {
+  renderSitemap,
+  generateSitemapXml,
+  generateNewsSitemapXml,
+  extractContentVideos,
+} from "../packages/emdash-seo/src/routes/sitemap.js";
 import { renderRobots } from "../packages/emdash-seo/src/routes/robots.js";
-import { renderLlmsTxt, renderLlmsFullTxt } from "../packages/emdash-seo/src/routes/llms-txt.js";
+import {
+  renderLlmsTxt,
+  renderLlmsFullTxt,
+} from "../packages/emdash-seo/src/routes/llms-txt.js";
 import { DEFAULT_OPTIONS } from "../packages/emdash-seo/src/config.js";
 
 describe("Edge Protocols (Sitemaps, Robots, LLMs.txt)", () => {
@@ -43,7 +51,9 @@ describe("Edge Protocols (Sitemaps, Robots, LLMs.txt)", () => {
     expect(res.headers.get("Content-Type")).toContain("text/plain");
 
     const text = await res.text();
-    expect(text).toContain(`# ${DEFAULT_OPTIONS.siteName} — Full LLM Knowledge Base`);
+    expect(text).toContain(
+      `# ${DEFAULT_OPTIONS.siteName} — Full LLM Knowledge Base`,
+    );
     expect(text).toContain("Edge Performance & SEO Standards");
     expect(text).toContain("Connected JSON-LD @graph");
   });
@@ -54,8 +64,15 @@ describe("News and video sitemap extensions", () => {
     const xml = generateSitemapXml([
       {
         loc: "https://example.com/posts/film/",
-        videos: [{ title: "Launch Film", playerLoc: "https://www.youtube.com/embed/abc123" }],
-        alternates: [{ hreflang: "fr-CA", href: "https://example.com/fr-ca/film/" }],
+        videos: [
+          {
+            title: "Launch Film",
+            playerLoc: "https://www.youtube.com/embed/abc123",
+          },
+        ],
+        alternates: [
+          { hreflang: "fr-CA", href: "https://example.com/fr-ca/film/" },
+        ],
       },
     ]);
     expect(xml).toContain("xmlns:video=");
@@ -66,12 +83,20 @@ describe("News and video sitemap extensions", () => {
 
   it("detects YouTube embeds and renders a news sitemap for fresh posts", () => {
     expect(
-      extractContentVideos('<p>Hi</p><iframe src="https://www.youtube.com/embed/abc123"></iframe>')
+      extractContentVideos(
+        '<p>Hi</p><iframe src="https://www.youtube.com/embed/abc123"></iframe>',
+      ),
     ).toEqual([{ playerLoc: "https://www.youtube.com/embed/abc123" }]);
     expect(extractContentVideos("<p>No video here</p>")).toEqual([]);
     const news = generateNewsSitemapXml(
-      [{ loc: "https://example.com/posts/fresh/", newsTitle: "Fresh Post", newsDate: new Date().toISOString() }],
-      "Example Site"
+      [
+        {
+          loc: "https://example.com/posts/fresh/",
+          newsTitle: "Fresh Post",
+          newsDate: new Date().toISOString(),
+        },
+      ],
+      "Example Site",
     );
     expect(news).toContain("xmlns:news=");
     expect(news).toContain("<news:title>Fresh Post</news:title>");
@@ -80,10 +105,11 @@ describe("News and video sitemap extensions", () => {
 
 describe("Robots AI governance", () => {
   it("keeps llms endpoints open when AI training is blocked", async () => {
-    const { buildRobotsTxt } = await import("../packages/emdash-seo/src/routes/robots.js");
+    const { buildRobotsTxt } =
+      await import("../packages/emdash-seo/src/routes/robots.js");
     const txt = buildRobotsTxt(
       { ...DEFAULT_OPTIONS, siteUrl: "https://example.com" },
-      { blockAiBots: true }
+      { blockAiBots: true },
     );
     expect(txt).toContain("User-agent: OAI-SearchBot");
     expect(txt).toContain("User-agent: Claude-SearchBot");
@@ -95,14 +121,24 @@ describe("Robots AI governance", () => {
 
 describe("AI crawler training/search split", () => {
   it("allows search citers while denying training crawlers under search-only", async () => {
-    const { buildRobotsTxt } = await import("../packages/emdash-seo/src/routes/robots.js");
+    const { buildRobotsTxt } =
+      await import("../packages/emdash-seo/src/routes/robots.js");
     const txt = buildRobotsTxt(
-      { ...DEFAULT_OPTIONS, siteUrl: "https://example.com", aiCrawlerPolicy: "search-only" },
-      {}
+      {
+        ...DEFAULT_OPTIONS,
+        siteUrl: "https://example.com",
+        aiCrawlerPolicy: "search-only",
+      },
+      {},
     );
     const blockOf = (bot: string) => {
       const i = txt.indexOf(`User-agent: ${bot}`);
-      return txt.slice(i, txt.indexOf("User-agent:", i + 1) === -1 ? undefined : txt.indexOf("User-agent:", i + 1));
+      return txt.slice(
+        i,
+        txt.indexOf("User-agent:", i + 1) === -1
+          ? undefined
+          : txt.indexOf("User-agent:", i + 1),
+      );
     };
     expect(blockOf("OAI-SearchBot")).toContain("Allow: /");
     expect(blockOf("GPTBot")).toContain("Disallow: /");
@@ -111,10 +147,17 @@ describe("AI crawler training/search split", () => {
   });
 
   it("preserves legacy blockAiBots behavior", async () => {
-    const { buildRobotsTxt } = await import("../packages/emdash-seo/src/routes/robots.js");
-    const blocked = buildRobotsTxt({ ...DEFAULT_OPTIONS, siteUrl: "https://example.com", blockAiBots: true }, {});
+    const { buildRobotsTxt } =
+      await import("../packages/emdash-seo/src/routes/robots.js");
+    const blocked = buildRobotsTxt(
+      { ...DEFAULT_OPTIONS, siteUrl: "https://example.com", blockAiBots: true },
+      {},
+    );
     expect(blocked).toContain("Disallow: /");
-    const open = buildRobotsTxt({ ...DEFAULT_OPTIONS, siteUrl: "https://example.com" }, {});
+    const open = buildRobotsTxt(
+      { ...DEFAULT_OPTIONS, siteUrl: "https://example.com" },
+      {},
+    );
     expect(open).toContain("User-agent: Claude-SearchBot");
   });
 });

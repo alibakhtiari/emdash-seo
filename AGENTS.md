@@ -7,54 +7,61 @@ This repository contains the **WebABC SEO Suite** (`@emdash/plugin-seo` / `webab
 ## 🏗️ Architectural Core Principles
 
 ### 1. Cloudflare Workers Free Tier Budget (< 10 ms CPU, < 1 MB Bundle)
+
 - Every route, schema builder, XML generator, and redirect matcher must execute with sub-millisecond CPU overhead.
 - Never introduce heavyweight external libraries (e.g., Cheerio, jsdom, massive AST parsers) into runtime dependencies.
 - Zero Cloudflare dynamic `worker_loaders`: Plugins must be registered as in-process native plugins (`format: "native"`).
 
 ### 2. EmDash Native Plugin Contract
+
 In `astro.config.mjs`, EmDash integrations require plugins to be native descriptors:
+
 ```javascript
 export default defineConfig({
   integrations: [
     emdash({
       plugins: [
-        seoPlugin({ ...options }) // Or webabcSeoPlugin({ ...options }), returns { format: "native", entrypoint: "@emdash/plugin-seo", options }
-      ]
-    })
-  ]
+        seoPlugin({ ...options }), // Or webabcSeoPlugin({ ...options }), returns { format: "native", entrypoint: "@emdash/plugin-seo", options }
+      ],
+    }),
+  ],
 });
 ```
+
 The entrypoint must export `createPlugin(options)` (and `seoPlugin` / `webabcSeoPlugin`) returning an object with `id`, `version`, `hooks`, and optional `routes`.
 
 ### 3. Modularity and Clean UI Standards
+
 - **File Length Constraint:** Every source file in `packages/emdash-seo/src/` must remain strictly $\le 500$ lines. Decompose UI cards, drawers, and helpers into dedicated subcomponents.
 - **Zero Emojis Policy:** Do not use Unicode emojis anywhere in UI components, badges, or editor widgets. Always use clean, typed SVG icons from `packages/emdash-seo/src/admin/icons.tsx`.
 - **Unified Admin Hub:** The EmDash admin left sidebar registers only a single **WebABC SEO** item, exposing all suite tools (`SEO Settings`, `SERP & Social Preview`, `Readability Checker`, `Alt Image Auditor`, `Fuzzy 301 Redirects`) as integrated top tabs.
 
 ### 4. URL & Search Equity Preservation
+
 - Zero ranking loss: All URLs from the source WordPress site preserve their exact slugs with trailing slashes or execute edge 301 redirects via `src/routes/redirects.ts`.
 
 ---
 
 ## 🛠️ Key CLI Commands
 
-Always run these commands from the repository root using `pnpm`:
+Always run these commands from the repository root using `bun`:
 
 ```bash
 # Quality Assurance Suite
-pnpm run lint             # Run ESLint across all JS, TS, and Astro files
-pnpm run lint:fix         # Auto-fix linting issues
-pnpm run test             # Run Vitest test suites (16+ unit & integration tests)
-pnpm run typecheck        # Run Astro diagnostic checks and TypeScript --noEmit
+bun run lint              # Run Bun built-in linter
+bun run lint:fix          # Auto-fix linting issues
+bun run fmt               # Format files with Bun built-in formatter
+bun run test              # Run Bun built-in test runner
+bun run check             # Run Bun built-in TypeScript checker
+bun run quality           # Run fmt check, lint, typecheck, and tests
 
 # Development & Build
-pnpm run dev              # Start Astro & EmDash dev server (http://localhost:4321)
-pnpm run build            # Compile production Cloudflare Workers bundle to dist/
-pnpm run preview          # Preview local production build
+bun run dev              # Start Astro & EmDash dev server (http://localhost:4321)
+bun run build            # Compile production Cloudflare Workers bundle to dist/
+bun run preview          # Preview local production build
 ```
 
 > **WordPress Migration:** Use the native EmDash Admin GUI at `http://localhost:4321/_emdash/admin` $\rightarrow$ **Settings** $\rightarrow$ **Transfer / Import** to import posts, pages, and media directly from your WordPress site.
-
 
 ---
 
@@ -97,9 +104,8 @@ pnpm run preview          # Preview local production build
 │   ├── breadcrumbs-toc.test.ts
 │   ├── wordpress-migration.test.ts
 │   └── edge-protocols.test.ts
-├── eslint.config.js             # Flat ESLint config
 ├── tsconfig.json                # TypeScript project configuration
-├── vitest.config.ts             # Vitest test runner configuration
+├── bunfig.toml                  # Bun install, formatter, and linter configuration
 └── wrangler.jsonc               # Cloudflare Workers bindings (D1 & R2)
 ```
 
@@ -108,6 +114,7 @@ pnpm run preview          # Preview local production build
 ## 🌐 EmDash Built-in SEO & Suite Interoperability
 
 EmDash provides baseline SEO out-of-the-box:
+
 1. **Collection Level:** Collections define `supports: ["seo"]`, enabling the **SEO Panel** in the admin entry editor (SEO Title, Meta Description, OG Image, Canonical URL, No-Index).
 2. **Head Rendering:** `<EmDashHead page={page} />` consumes `createPublicPageContext()` to render basic OpenGraph, Twitter card, robots, and article publication tags.
 3. **Core Protocols:** EmDash automatically serves `/sitemap.xml`, `/sitemap-{collection}.xml`, and `/robots.txt`.
@@ -116,6 +123,7 @@ EmDash provides baseline SEO out-of-the-box:
 👉 **Complete Built-in SEO Guide:** See [`docs/references/EMDASH_BUILTIN_SEO.md`](docs/references/EMDASH_BUILTIN_SEO.md) for full official documentation.
 
 ### How `@emdash/plugin-seo` Extends Built-in SEO:
+
 - **Dual Head Architecture:** In `src/layouts/Base.astro`, `<SeoHead />` runs alongside `<EmDashHead />`. `<EmDashHead />` handles core page context & verification tags, while `<SeoHead />` injects the complete connected JSON-LD `@graph` (`LocalBusiness`, `Organization`, `Service`, `AggregateRating`, `FAQPage`, `BreadcrumbList`, and `ItemList`).
 - **Gutenberg & Rank Math Ingestion:** During EmDash Native Site Transfer (`/_emdash/admin` $\rightarrow$ Settings $\rightarrow$ Transfer / Import), the plugin's `content:beforeSave` lifecycle hook intercepts entries, maps Rank Math / Yoast metadata into `data.seo`, auto-extracts FAQ blocks into `data.seo.faqs`, and strips static TOC blocks for dynamic Astro component rendering.
 - **AI Search Optimization:** Adds edge-rendered `/llms.txt` and `/llms-full.txt` markdown endpoints for LLM crawlers without filesystem dependencies.
@@ -125,7 +133,9 @@ EmDash provides baseline SEO out-of-the-box:
 ## 🧩 SEO Suite Features & Component Rules
 
 ### `<SeoHead />`
+
 Include in `<head>` of all layouts:
+
 ```astro
 ---
 import SeoHead from "@emdash/plugin-seo/head";
@@ -139,46 +149,57 @@ import SeoHead from "@emdash/plugin-seo/head";
   />
 </head>
 ```
+
 Emits:
+
 - Canonical `<link>` and meta description.
 - Robots directives (`index, follow, max-image-preview:large`, etc.).
 - Complete OpenGraph and Twitter cards.
 - Connected JSON-LD `@graph` (`WebSite`, `LocalBusiness`, `Organization`, `WebPage`, `BreadcrumbList`, `ItemList`, `FAQPage`, `Service`).
 
 ### `<Breadcrumbs />`
+
 ```astro
 ---
 import Breadcrumbs from "@emdash/plugin-seo/components/Breadcrumbs";
 ---
 <Breadcrumbs pathname={Astro.url.pathname} />
 ```
+
 Automatically generates hierarchical breadcrumbs with schema.org microdata and accessible ARIA navigation.
 
 ### `<TableOfContents />`
+
 ```astro
 ---
 import TableOfContents from "@emdash/plugin-seo/components/TableOfContents";
 ---
 <TableOfContents html={postContent} />
 ```
+
 Extracts `<h2>` and `<h3>` headings, injects anchor IDs, and outputs Google `ItemList` jump-link schema.
 
 ### `<FaqBlock />`
+
 ```astro
 ---
 import FaqBlock from "@emdash/plugin-seo/components/FaqBlock";
 ---
 <FaqBlock items={faqs} emitSchema={true} />
 ```
+
 Renders accessible accordions and outputs Google `FAQPage` schema.
 
 ### Semi-Automatic Schema Selector & Per-Page Schema
+
 The editor automatically infers the most relevant Schema.org entity (`BlogPosting`, `Service`, `HowTo`, `AboutPage`, `ContactPage`, `TechArticle`, `Article`, etc.) based on title keywords, route slug, content structure, and collection type.
+
 - **Auto Mode:** Dynamically re-evaluates in real time as the editor types (indicated by the `IconSparkles` badge).
 - **Manual Override:** Authors can choose any schema type from the dropdown, locking their custom choice.
 - **Author & Reviewer EEAT:** Full support for `author` and `reviewed_by` person/organization profiles in JSON-LD.
 
 ### GEO & AEO (Generative & Answer Engine Optimization)
+
 - **Answer Readiness Score:** Scans for Q&A structures, direct answers in lead paragraphs, clear headings, bulleted lists, and structured summary tables.
 - **AI Citation Clarity:** Evaluates factual precision, attribution clarity, and structured definitions to maximize LLM and AI Overview citation likelihood.
 
@@ -187,7 +208,8 @@ The editor automatically infers the most relevant Schema.org entity (`BlogPostin
 ## 🚦 Testing & Code Quality Expectations
 
 Before pushing commits:
-1. `pnpm run lint` must pass with 0 errors.
-2. `pnpm run test` must pass all test suites.
-3. `pnpm run typecheck` must report 0 errors and 0 warnings.
-4. `pnpm run build` must compile clean server output targeting Cloudflare Workers.
+
+1. `bun run lint` must pass with 0 errors.
+2. `bun run test` must pass all test suites.
+3. `bun run check` must report 0 errors and 0 warnings.
+4. `bun run build` must compile clean server output targeting Cloudflare Workers.

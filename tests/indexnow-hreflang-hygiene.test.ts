@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi } from "bun:test";
 import {
   generateIndexNowKey,
   validateIndexNowKey,
@@ -6,7 +6,10 @@ import {
   buildContentUrl,
   urlMapKey,
 } from "../packages/emdash-seo/src/engine/indexnow.js";
-import { normalizeBcp47, buildAlternateLinks } from "../packages/emdash-seo/src/engine/hreflang.js";
+import {
+  normalizeBcp47,
+  buildAlternateLinks,
+} from "../packages/emdash-seo/src/engine/hreflang.js";
 import {
   cleanOgTitle,
   normalizeOgLocale,
@@ -53,16 +56,16 @@ describe("IndexNow Protocol", () => {
           key: "0123456789abcdef0123456789abcdef",
           urlList: ["https://example.com/services/cleaning/"],
         }),
-      })
+      }),
     );
   });
 
   it("builds content canonical URL and urlmap keys accurately", () => {
-    expect(buildContentUrl("https://example.com", "carpet-clean", "services")).toBe(
-      "https://example.com/services/carpet-clean/"
-    );
+    expect(
+      buildContentUrl("https://example.com", "carpet-clean", "services"),
+    ).toBe("https://example.com/services/carpet-clean/");
     expect(buildContentUrl("https://example.com", "about", "pages")).toBe(
-      "https://example.com/about/"
+      "https://example.com/about/",
     );
     expect(urlMapKey("posts", "123")).toBe("indexnow:urlmap:posts:123");
   });
@@ -99,7 +102,9 @@ describe("Hreflang & Multilingual Alternates", () => {
   });
 
   it("returns self-referential pair when fewer than 2 locales exist", () => {
-    expect(buildAlternateLinks([{ locale: "en", url: "https://example.com/" }])).toEqual([
+    expect(
+      buildAlternateLinks([{ locale: "en", url: "https://example.com/" }]),
+    ).toEqual([
       { hreflang: "en", href: "https://example.com/" },
       { hreflang: "x-default", href: "https://example.com/" },
     ]);
@@ -108,12 +113,16 @@ describe("Hreflang & Multilingual Alternates", () => {
 
 describe("Metadata Hygiene & OpenGraph Polish", () => {
   it("cleans duplicate siteName suffix from og:title", () => {
-    expect(cleanOgTitle("Deep Cleaning Services | ACME Cleaners", "ACME Cleaners", " | ")).toBe(
-      "Deep Cleaning Services"
-    );
-    expect(cleanOgTitle("Carpet Care — ACME Cleaners", "ACME Cleaners", " — ")).toBe(
-      "Carpet Care"
-    );
+    expect(
+      cleanOgTitle(
+        "Deep Cleaning Services | ACME Cleaners",
+        "ACME Cleaners",
+        " | ",
+      ),
+    ).toBe("Deep Cleaning Services");
+    expect(
+      cleanOgTitle("Carpet Care — ACME Cleaners", "ACME Cleaners", " — "),
+    ).toBe("Carpet Care");
     expect(cleanOgTitle("About Us", "ACME Cleaners")).toBe("About Us");
   });
 
@@ -166,8 +175,13 @@ describe("Public Schema Map & EmDash page:metadata Hook", () => {
 
     // JSON format
     const jsonRes = await renderSchemaMap(
-      { request: { url: "https://example.com/api/schema-map", headers: new Headers({ accept: "application/json" }) } },
-      DEFAULT_OPTIONS
+      {
+        request: {
+          url: "https://example.com/api/schema-map",
+          headers: new Headers({ accept: "application/json" }),
+        },
+      },
+      DEFAULT_OPTIONS,
     );
     expect(jsonRes.status).toBe(200);
     const data = (await jsonRes.json()) as { items: any[] };
@@ -191,11 +205,15 @@ describe("Public Schema Map & EmDash page:metadata Hook", () => {
       },
     };
 
-    const contributions = await handlePageMetadata(event, null, DEFAULT_OPTIONS);
+    const contributions = await handlePageMetadata(
+      event,
+      null,
+      DEFAULT_OPTIONS,
+    );
     expect(contributions.length).toBeGreaterThan(0);
 
     const ogTitle = contributions.find(
-      (c) => c.kind === "property" && c.property === "og:title"
+      (c) => c.kind === "property" && c.property === "og:title",
     );
     expect(ogTitle).toBeDefined();
     if (ogTitle && ogTitle.kind === "property") {
@@ -203,7 +221,7 @@ describe("Public Schema Map & EmDash page:metadata Hook", () => {
     }
 
     const canonical = contributions.find(
-      (c) => c.kind === "link" && c.rel === "canonical"
+      (c) => c.kind === "link" && c.rel === "canonical",
     );
     expect(canonical).toBeDefined();
 

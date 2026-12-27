@@ -14,37 +14,42 @@ Built as an **in-process Native Plugin**, it bypasses the requirement for Cloudf
 ## 🌟 Key Features
 
 ### 1. Unified Admin Hub & Clean UI Standards
-* **Single Admin Navigation Entry:** Consolidated under a single **WebABC SEO** item in the EmDash navigation menu (`/_emdash/admin/plugins/emdash-seo/settings`), eliminating sidebar clutter.
-* **Integrated Top Tab Bar:** Effortlessly switch between:
+
+- **Single Admin Navigation Entry:** Consolidated under a single **WebABC SEO** item in the EmDash navigation menu (`/_emdash/admin/plugins/emdash-seo/settings`), eliminating sidebar clutter.
+- **Integrated Top Tab Bar:** Effortlessly switch between:
   - **SEO Settings:** Business profiles, Person schema, social accounts, and breadcrumb rules.
   - **SERP & Social Preview:** Live Google Desktop/Mobile, Facebook OpenGraph, and X (Twitter) card emulators.
   - **Readability Checker:** Hemingway-style live color highlighting, Flesch Reading Ease score, grade level, passive voice flags, and transition word ratios.
   - **Alt Image Auditor:** Sitewide and entry image accessibility audit with inline quick-editing.
   - **Fuzzy 301 Redirects:** Algorithmic similarity matcher (Levenshtein + Jaccard) for 404 URL remediation.
-* **Zero Emojis Policy:** 100% typed SVG icon library (`packages/emdash-seo/src/admin/icons.tsx`), delivering a professional, distraction-free UI.
-* **Strict Modularity:** Every source file in the suite is strictly limited to $\le 500$ lines for maintainability and edge performance.
+- **Zero Emojis Policy:** 100% typed SVG icon library (`packages/emdash-seo/src/admin/icons.tsx`), delivering a professional, distraction-free UI.
+- **Strict Modularity:** Every source file in the suite is strictly limited to $\le 500$ lines for maintainability and edge performance.
 
 ### 2. Generative Engine & Answer Engine Optimization (GEO & AEO)
-* **AI Search Engine Readiness:** Optimizes content for extraction and direct citation by AI search engines (Perplexity, ChatGPT Search, Claude, Google Gemini / AI Overviews).
-* **Direct Answer Extraction:** Identifies and scores lead paragraph direct answers, definition blocks, structured bullet lists, and summary tables.
-* **Voice Search & Speakable Selectors:** Automatically selects and emits Google Speakable CSS selectors (`#field-excerpt`, `.post-lead`, `.aeo-summary`).
-* **Edge AI Search Protocols:** Dynamically edge-renders `/llms.txt` and `/llms-full.txt` knowledge bases without disk file dependencies.
+
+- **AI Search Engine Readiness:** Optimizes content for extraction and direct citation by AI search engines (Perplexity, ChatGPT Search, Claude, Google Gemini / AI Overviews).
+- **Direct Answer Extraction:** Identifies and scores lead paragraph direct answers, definition blocks, structured bullet lists, and summary tables.
+- **Voice Search & Speakable Selectors:** Automatically selects and emits Google Speakable CSS selectors (`#field-excerpt`, `.post-lead`, `.aeo-summary`).
+- **Edge AI Search Protocols:** Dynamically edge-renders `/llms.txt` and `/llms-full.txt` knowledge bases without disk file dependencies.
 
 ### 3. Semi-Automatic Schema Selector & Author E-E-A-T
-* **Intelligent Auto-Inference:** Evaluates title keywords, route paths, collection types, and body content in real time using `inferSchemaType()` to automatically select the optimal Schema.org entity (`BlogPosting`, `Service`, `HowTo`, `AboutPage`, `ContactPage`, `TechArticle`, `Article`, etc.).
-* **One-Click Manual Override:** Authors can override the auto-suggestion at any time or revert back to dynamic inference with the dynamic indicator icon.
-* **First-Class E-E-A-T Schema:** Full structured schema profiles for authors (`Person`) and medical/technical reviewers (`reviewedBy`), including `jobTitle`, `worksFor`, and `sameAs` authority links.
+
+- **Intelligent Auto-Inference:** Evaluates title keywords, route paths, collection types, and body content in real time using `inferSchemaType()` to automatically select the optimal Schema.org entity (`BlogPosting`, `Service`, `HowTo`, `AboutPage`, `ContactPage`, `TechArticle`, `Article`, etc.).
+- **One-Click Manual Override:** Authors can override the auto-suggestion at any time or revert back to dynamic inference with the dynamic indicator icon.
+- **First-Class E-E-A-T Schema:** Full structured schema profiles for authors (`Person`) and medical/technical reviewers (`reviewedBy`), including `jobTitle`, `worksFor`, and `sameAs` authority links.
 
 ### 4. Interactive Content Studio & Field Widgets
-* **Instant Availability on New Content:** Custom field widgets (`emdash-seo:focus-keyword` and `emdash-seo:seo-suite`) provide live SEO, Readability, and GEO/AEO studio tools directly in the editor form even before the first draft is saved.
-* **Sidebar Panel Integration:** Automatically mounts the **SEO & Readability Suite** panel in the EmDash right sidebar once entries are saved.
-* **Sub-Millisecond Pre-Computed Edge Delivery:** Compiles `<head>` tags and JSON-LD `@graph` into `data.seo._cachedHead` and `data.seo._cachedSchemaGraph` on save, delivering `< 0.1ms` TTFB on Cloudflare Workers Free Tier.
+
+- **Instant Availability on New Content:** Custom field widgets (`emdash-seo:focus-keyword` and `emdash-seo:seo-suite`) provide live SEO, Readability, and GEO/AEO studio tools directly in the editor form even before the first draft is saved.
+- **Sidebar Panel Integration:** Automatically mounts the **SEO & Readability Suite** panel in the EmDash right sidebar once entries are saved.
+- **Sub-Millisecond Pre-Computed Edge Delivery:** Compiles `<head>` tags and JSON-LD `@graph` into `data.seo._cachedHead` and `data.seo._cachedSchemaGraph` on save, delivering `< 0.1ms` TTFB on Cloudflare Workers Free Tier.
 
 ### 5. Best-of-WordPress SEO Parity & Automation
-* **Connected Schema Graph (JSON-LD):** Emits a unified `@graph` linking `LocalBusiness`, `Organization`, `WebPage`, `WebSite`, `Service`, `AggregateRating`, `FAQPage`, `BreadcrumbList`, and `ItemList`.
-* **Automated Breadcrumbs & TOC:** Computes hierarchical breadcrumb trails (`Breadcrumbs.astro`) and dynamic Table of Contents (`TableOfContents.astro`) with slugified anchor IDs and Google `ItemList` jump-link schema.
-* **Automated FAQ Accordions:** Renders accessible accordions (`FaqBlock.astro`) with Google `FAQPage` schema.
-* **IndexNow Real-Time Search Push:** Instantly pings Bing, Yandex, Seznam, Naver, and Yep on publish, updates, and unpublish with debounce and KV tombstone caching.
+
+- **Connected Schema Graph (JSON-LD):** Emits a unified `@graph` linking `LocalBusiness`, `Organization`, `WebPage`, `WebSite`, `Service`, `AggregateRating`, `FAQPage`, `BreadcrumbList`, and `ItemList`.
+- **Automated Breadcrumbs & TOC:** Computes hierarchical breadcrumb trails (`Breadcrumbs.astro`) and dynamic Table of Contents (`TableOfContents.astro`) with slugified anchor IDs and Google `ItemList` jump-link schema.
+- **Automated FAQ Accordions:** Renders accessible accordions (`FaqBlock.astro`) with Google `FAQPage` schema.
+- **IndexNow Real-Time Search Push:** Instantly pings Bing, Yandex, Seznam, Naver, and Yep on publish, updates, and unpublish with debounce and KV tombstone caching.
 
 ---
 
@@ -76,7 +81,7 @@ Built as an **in-process Native Plugin**, it bypasses the requirement for Cloudf
 │   └── worker.ts                   # Cloudflare Workers entrypoint
 ├── astro.config.mjs                # Astro configuration with emdash and webabcSeoPlugin
 ├── wrangler.jsonc                  # Cloudflare Workers D1 & R2 bindings
-└── pnpm-workspace.yaml             # pnpm monorepo workspace configuration
+└── bunfig.toml                     # Bun install, formatter, and linter configuration
 ```
 
 ---
@@ -84,55 +89,67 @@ Built as an **in-process Native Plugin**, it bypasses the requirement for Cloudf
 ## 🚀 Quick Start
 
 ### 1. Prerequisites
-* **Node.js**: v22+
-* **Package Manager**: `pnpm` (v10+)
+
+- **Node.js**: v22+
+- **Runtime & Package Manager**: `Bun` (v1.5+)
 
 ### 2. Installation
+
 ```bash
 # Clone the repository
 git clone https://github.com/alibakhtiari/emdash-seo.git
 cd emdash-seo
 
 # Install workspace dependencies
-pnpm install
+bun install
 ```
 
 ### 3. Environment Configuration
+
 Copy `.env.example` to `.env`:
+
 ```bash
 cp .env.example .env
 ```
+
 Generate an EmDash encryption key:
+
 ```bash
-pnpm exec emdash secrets generate
+bunx emdash secrets generate
 ```
+
 Add the generated key to `.env`:
+
 ```env
 EMDASH_ENCRYPTION_KEY="emdash_enc_v1_..."
 ```
 
 ### 4. Development Server
+
 ```bash
-pnpm run dev
+bun run dev
 ```
+
 Visit `http://localhost:4321` to preview the website, or `http://localhost:4321/_emdash/admin` to access the CMS admin panel and WebABC SEO dashboard.
 
 ### 5. Quality Assurance & Verification
+
 ```bash
-pnpm run lint             # ESLint verification (0 errors)
-pnpm run typecheck        # Astro & TypeScript diagnostic check (0 errors)
-pnpm run test             # Run 208+ Vitest unit & integration tests
-pnpm run build            # Compile production Cloudflare Workers bundle
+bun run lint              # Bun built-in linter (0 errors)
+bun run check             # Bun built-in TypeScript checker (0 errors)
+bun run test              # Run Bun unit & integration tests
+bun run build             # Compile production Cloudflare Workers bundle
+bun run quality           # Run fmt check, lint, typecheck, and tests
 ```
 
 ---
 
 ## 📖 Detailed Documentation
 
-* [PRD (Product Requirement Document)](docs/PRD.md)
-* [WebABC SEO Plugin Architecture](docs/SEO_PLUGIN_ARCHITECTURE.md)
-* [WordPress to Astro Migration Plan](docs/MIGRATION_PLAN.md)
-* [WordPress Import & Meta Mapping Guide](docs/WP_IMPORT_GUIDE.md)
+- [PRD (Product Requirement Document)](docs/PRD.md)
+- [WebABC SEO Plugin Architecture](docs/SEO_PLUGIN_ARCHITECTURE.md)
+- [WordPress to Astro Migration Plan](docs/MIGRATION_PLAN.md)
+- [WordPress Import & Meta Mapping Guide](docs/WP_IMPORT_GUIDE.md)
 
 ---
 

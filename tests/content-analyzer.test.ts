@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import { analyzeContent } from "../packages/emdash-seo/src/engine/content-analyzer.js";
 
 describe("Content Analyzer", () => {
@@ -16,7 +16,8 @@ describe("Content Analyzer", () => {
       contentHtml: html,
       focusKeywords: ["carpet cleaning london"],
       title: "Professional Carpet Cleaning London | 5.0-Star CleanPro",
-      description: "Book expert carpet cleaning london with CleanPro. 5.0-star rated specialists for deep steam extraction, stain removal and fast drying.",
+      description:
+        "Book expert carpet cleaning london with CleanPro. 5.0-star rated specialists for deep steam extraction, stain removal and fast drying.",
       slug: "carpet-cleaning-london",
       minWordCount: 80,
       authorName: "Jane Pro",
@@ -31,11 +32,17 @@ describe("Content Analyzer", () => {
     expect(result.keywordInFirstParagraph).toBe(true);
     expect(result.keywordInSubheadings).toBe(true);
     expect(result.hasImagesWithAlt).toBe(true);
-    expect(result.checks.find((c) => c.id === "kw_in_title")?.passed).toBe(true);
+    expect(result.checks.find((c) => c.id === "kw_in_title")?.passed).toBe(
+      true,
+    );
     expect(result.checks.find((c) => c.id === "kw_in_slug")?.passed).toBe(true);
     expect(result.checks.find((c) => c.id === "kw_in_desc")?.passed).toBe(true);
-    expect(result.checks.find((c) => c.id === "kw_in_intro")?.passed).toBe(true);
-    expect(result.checks.find((c) => c.id === "kw_in_headings")?.passed).toBe(true);
+    expect(result.checks.find((c) => c.id === "kw_in_intro")?.passed).toBe(
+      true,
+    );
+    expect(result.checks.find((c) => c.id === "kw_in_headings")?.passed).toBe(
+      true,
+    );
     expect(result.checks.find((c) => c.id === "img_alt")?.passed).toBe(true);
   });
 
@@ -61,10 +68,18 @@ describe("Content Analyzer", () => {
     expect(result.keywordInFirstParagraph).toBe(false);
     expect(result.hasImagesWithAlt).toBe(false);
     expect(result.recommendations.length).toBeGreaterThan(0);
-    expect(result.checks.find((c) => c.id === "kw_in_title")?.passed).toBe(false);
-    expect(result.checks.find((c) => c.id === "kw_in_slug")?.passed).toBe(false);
-    expect(result.checks.find((c) => c.id === "kw_in_desc")?.passed).toBe(false);
-    expect(result.checks.find((c) => c.id === "kw_in_intro")?.passed).toBe(false);
+    expect(result.checks.find((c) => c.id === "kw_in_title")?.passed).toBe(
+      false,
+    );
+    expect(result.checks.find((c) => c.id === "kw_in_slug")?.passed).toBe(
+      false,
+    );
+    expect(result.checks.find((c) => c.id === "kw_in_desc")?.passed).toBe(
+      false,
+    );
+    expect(result.checks.find((c) => c.id === "kw_in_intro")?.passed).toBe(
+      false,
+    );
     expect(result.checks.filter((c) => !c.passed).length).toBeGreaterThan(0);
   });
 });

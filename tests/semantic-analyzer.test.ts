@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import {
   extractTopicalNgrams,
   calculateBm25Salience,
@@ -10,7 +10,8 @@ import { analyzeContent } from "../packages/emdash-seo/src/engine/content-analyz
 
 describe("Semantic Analyzer - N-Gram Topical Extraction", () => {
   it("extracts unigrams, bigrams, and trigrams while filtering stopwords and short tokens", () => {
-    const text = "Professional carpet cleaning services provide carpet cleaning and upholstery care.";
+    const text =
+      "Professional carpet cleaning services provide carpet cleaning and upholstery care.";
     const ngrams = extractTopicalNgrams(text, 3);
 
     // Stopwords like 'and' must be filtered
@@ -43,7 +44,8 @@ describe("Semantic Analyzer - N-Gram Topical Extraction", () => {
   });
 
   it("strips HTML tags and handles special characters cleanly", () => {
-    const html = "<p>Get <strong>eco-friendly</strong> cleaning with <em>hot water extraction</em>!</p>";
+    const html =
+      "<p>Get <strong>eco-friendly</strong> cleaning with <em>hot water extraction</em>!</p>";
     const ngrams = extractTopicalNgrams(html, 3);
 
     expect(ngrams.has("eco-friendly")).toBe(true);
@@ -162,7 +164,10 @@ describe("Semantic Analyzer - Entity Coverage Index (ECI) & Gap Detection", () =
       <p>We offer hot water extraction, steam cleaning, stain removal, drying time, eco-friendly, upholstery, pet odors, and quote.</p>
     `;
 
-    const resultWithoutHeadingEntities = calculateEntityCoverage(htmlWithoutHeadingEntities, cleaningEntities);
+    const resultWithoutHeadingEntities = calculateEntityCoverage(
+      htmlWithoutHeadingEntities,
+      cleaningEntities,
+    );
     // 8/8 entities * 70 = 70. 0/2 subheadings with entities * 30 = 0. Total = 70.
     expect(resultWithoutHeadingEntities.score).toBe(70);
 
@@ -172,7 +177,10 @@ describe("Semantic Analyzer - Entity Coverage Index (ECI) & Gap Detection", () =
       <p>We offer hot water extraction, steam cleaning, stain removal, drying time, eco-friendly, upholstery, pet odors, and quote.</p>
     `;
 
-    const resultWithHeadingEntities = calculateEntityCoverage(htmlWithHeadingEntities, cleaningEntities);
+    const resultWithHeadingEntities = calculateEntityCoverage(
+      htmlWithHeadingEntities,
+      cleaningEntities,
+    );
     // 8/8 entities * 70 = 70. 1/1 subheading with entities * 30 = 30. Total = 100.
     expect(resultWithHeadingEntities.score).toBe(100);
   });
@@ -185,7 +193,11 @@ We provide steam cleaning and hot water extraction.
 Specialized stain removal care.
     `;
 
-    const result = calculateEntityCoverage(markdown, ["steam cleaning", "stain removal", "hot water extraction"]);
+    const result = calculateEntityCoverage(markdown, [
+      "steam cleaning",
+      "stain removal",
+      "hot water extraction",
+    ]);
     expect(result.detected.length).toBe(3);
     expect(result.missing).toEqual([]);
     expect(result.score).toBe(100);
@@ -207,7 +219,8 @@ Specialized stain removal care.
 
 describe("Semantic Analyzer - Flesch-Kincaid Reading Ease", () => {
   it("scores high readability for simple, short sentences", () => {
-    const text = "The cat sat on the mat. Dogs run in the park. The sun is out today.";
+    const text =
+      "The cat sat on the mat. Dogs run in the park. The sun is out today.";
     const result = calculateFleschReadingEase(text);
 
     expect(result.score).toBeGreaterThanOrEqual(80);
@@ -275,7 +288,8 @@ describe("Content Analyzer Integration with Semantic Engine", () => {
       contentHtml: html,
       focusKeywords: ["carpet cleaning london"],
       title: "Professional Carpet Cleaning London | 5.0-Star CleanPro",
-      description: "Book expert carpet cleaning london with CleanPro. 5.0-star rated specialists for deep steam extraction, stain removal and fast drying.",
+      description:
+        "Book expert carpet cleaning london with CleanPro. 5.0-star rated specialists for deep steam extraction, stain removal and fast drying.",
       slug: "carpet-cleaning-london",
       minWordCount: 80,
       authorName: "Jane Pro",
@@ -341,14 +355,21 @@ describe("Content Analyzer Integration with Semantic Engine", () => {
 
   it("handles missing primary keyword while preserving semantic outputs", () => {
     const report = analyzeContent({
-      contentHtml: "<p>We clean carpets using hot water extraction and steam cleaning.</p>",
+      contentHtml:
+        "<p>We clean carpets using hot water extraction and steam cleaning.</p>",
       focusKeywords: [],
       title: "About Us",
-      expectedEntities: ["hot water extraction", "steam cleaning", "drying time"],
+      expectedEntities: [
+        "hot water extraction",
+        "steam cleaning",
+        "drying time",
+      ],
     });
 
     expect(report.score).toBe(40);
-    expect(report.checks.find((c) => c.id === "no_keyword")?.passed).toBe(false);
+    expect(report.checks.find((c) => c.id === "no_keyword")?.passed).toBe(
+      false,
+    );
     expect(report.eciScore).toBeDefined();
     expect(report.detectedEntities).toContain("hot water extraction");
     expect(report.detectedEntities).toContain("steam cleaning");

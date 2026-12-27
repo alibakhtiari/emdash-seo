@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "bun:test";
 import {
   levenshtein,
   scoreSlugMatch,
@@ -18,7 +18,12 @@ describe("Fuzzy Matcher Engine", () => {
 
   it("normalizes paths and tokenizes accurately", () => {
     expect(normalizePath("///blog//post///")).toBe("/blog/post");
-    expect(tokenizePath("/blog/deep-cleaning-guide/")).toEqual(["blog", "deep", "cleaning", "guide"]);
+    expect(tokenizePath("/blog/deep-cleaning-guide/")).toEqual([
+      "blog",
+      "deep",
+      "cleaning",
+      "guide",
+    ]);
   });
 
   it("produces invariant last-segment keys despite punctuation and word order", () => {
@@ -31,18 +36,32 @@ describe("Fuzzy Matcher Engine", () => {
 
   it("scores URL path similarities appropriately", () => {
     // 1. Exact match
-    expect(scoreSlugMatch("/services/carpet-cleaning/", "/services/carpet-cleaning/")).toBe(1);
+    expect(
+      scoreSlugMatch(
+        "/services/carpet-cleaning/",
+        "/services/carpet-cleaning/",
+      ),
+    ).toBe(1);
 
     // 2. Small typo in path
-    const typoScore = scoreSlugMatch("/blgo/carpet-cleaning", "/blog/carpet-cleaning");
+    const typoScore = scoreSlugMatch(
+      "/blgo/carpet-cleaning",
+      "/blog/carpet-cleaning",
+    );
     expect(typoScore).toBeGreaterThan(0.8);
 
     // 3. Moved directory with identical slug
-    const movedScore = scoreSlugMatch("/old-category/deep-clean", "/services/deep-clean");
+    const movedScore = scoreSlugMatch(
+      "/old-category/deep-clean",
+      "/services/deep-clean",
+    );
     expect(movedScore).toBeGreaterThan(0.65);
 
     // 4. Completely unrelated paths
-    const unrelatedScore = scoreSlugMatch("/privacy-policy", "/services/end-of-tenancy-cleaning");
+    const unrelatedScore = scoreSlugMatch(
+      "/privacy-policy",
+      "/services/end-of-tenancy-cleaning",
+    );
     expect(unrelatedScore).toBeLessThan(0.3);
   });
 
@@ -56,7 +75,10 @@ describe("Fuzzy Matcher Engine", () => {
       "/blog/carpet-cleaning/",
     ];
 
-    const results = rankCandidates(target, candidates, { limit: 3, minScore: 0.5 });
+    const results = rankCandidates(target, candidates, {
+      limit: 3,
+      minScore: 0.5,
+    });
     expect(results.length).toBeGreaterThanOrEqual(1);
     expect(results[0].candidate).toBe("/blog/end-of-tenancy/");
     expect(results[0].score).toBeGreaterThan(0.85);

@@ -1,0 +1,22 @@
+[install]
+backend = "clonefile"
+minimumReleaseAge = 86400
+minimumReleaseAgeExcludes = ["emdash", "@emdash-cms/*"]
+
+[fmt]
+ignorePatterns = [
+  "dist/**",
+  ".astro/**",
+  ".emdash/**",
+  ".wrangler/**",
+  ".cloudflare/**",
+]
+
+[lint]
+ignorePatterns = [
+  "dist/**",
+  ".astro/**",
+  ".emdash/**",
+  ".wrangler/**",
+  ".cloudflare/**",
+]

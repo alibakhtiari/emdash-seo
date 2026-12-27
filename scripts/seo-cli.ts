@@ -3,18 +3,18 @@
  * EmDash SEO Developer & CI/CD CLI Runner
  *
  * Usage:
- *   pnpm run seo audit [--threshold=80] [--fail-on-critical]
- *   pnpm run seo blog-audit [--threshold=80]
- *   pnpm run seo geo-audit [--threshold=75]
- *   pnpm run seo brief --topic="..." [--intent=how-to]
- *   pnpm run seo decay
- *   pnpm run seo precompute [--collection=services,posts]
- *   pnpm run seo reindex-links
- *   pnpm run seo prune [--days=30]
+ *   bun run seo audit [--threshold=80] [--fail-on-critical]
+ *   bun run seo blog-audit [--threshold=80]
+ *   bun run seo geo-audit [--threshold=75]
+ *   bun run seo brief --topic="..." [--intent=how-to]
+ *   bun run seo decay
+ *   bun run seo precompute [--collection=services,posts]
+ *   bun run seo reindex-links
+ *   bun run seo prune [--days=30]
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
   analyzeContent,
   auditBlogDeliveryContract,
@@ -31,7 +31,7 @@ import {
   DEFAULT_OPTIONS,
   type BlogIntentId,
   type SeoPluginOptions,
-} from '../packages/emdash-seo/src/index.js';
+} from "../packages/emdash-seo/src/index.js";
 
 interface CliArgs {
   command: string;
@@ -45,7 +45,7 @@ interface CliArgs {
 
 function parseCliArgs(argv: string[]): CliArgs {
   const args = argv.slice(2);
-  const command = args[0] || 'help';
+  const command = args[0] || "help";
   let threshold: number | undefined;
   let failOnCritical = false;
   let collection: string[] | undefined;
@@ -54,35 +54,56 @@ function parseCliArgs(argv: string[]): CliArgs {
   let intent: BlogIntentId | undefined;
 
   for (const arg of args.slice(1)) {
-    if (arg.startsWith('--threshold=')) {
-      threshold = parseInt(arg.slice('--threshold='.length), 10);
-    } else if (arg === '--fail-on-critical') {
+    if (arg.startsWith("--threshold=")) {
+      threshold = parseInt(arg.slice("--threshold=".length), 10);
+    } else if (arg === "--fail-on-critical") {
       failOnCritical = true;
-    } else if (arg.startsWith('--collection=')) {
-      collection = arg.slice('--collection='.length).split(',').map((s) => s.trim());
-    } else if (arg.startsWith('--days=')) {
-      days = parseInt(arg.slice('--days='.length), 10);
-    } else if (arg.startsWith('--topic=')) {
-      topic = arg.slice('--topic='.length).trim();
-    } else if (arg.startsWith('--intent=')) {
-      intent = arg.slice('--intent='.length).trim() as BlogIntentId;
+    } else if (arg.startsWith("--collection=")) {
+      collection = arg
+        .slice("--collection=".length)
+        .split(",")
+        .map((s) => s.trim());
+    } else if (arg.startsWith("--days=")) {
+      days = parseInt(arg.slice("--days=".length), 10);
+    } else if (arg.startsWith("--topic=")) {
+      topic = arg.slice("--topic=".length).trim();
+    } else if (arg.startsWith("--intent=")) {
+      intent = arg.slice("--intent=".length).trim() as BlogIntentId;
     }
   }
 
-  return { command, threshold, failOnCritical, collection, days, topic, intent };
+  return {
+    command,
+    threshold,
+    failOnCritical,
+    collection,
+    days,
+    topic,
+    intent,
+  };
 }
 
-function loadSeedEntries(): Array<{ id: string; collection: string; slug: string; data: any }> {
-  const seedPath = path.resolve(process.cwd(), 'seed/seed.json');
+function loadSeedEntries(): Array<{
+  id: string;
+  collection: string;
+  slug: string;
+  data: any;
+}> {
+  const seedPath = path.resolve(process.cwd(), "seed/seed.json");
   if (!fs.existsSync(seedPath)) {
     return [];
   }
 
   try {
-    const raw = fs.readFileSync(seedPath, 'utf-8');
+    const raw = fs.readFileSync(seedPath, "utf-8");
     const parsed = JSON.parse(raw);
     const content = parsed.content || {};
-    const entries: Array<{ id: string; collection: string; slug: string; data: any }> = [];
+    const entries: Array<{
+      id: string;
+      collection: string;
+      slug: string;
+      data: any;
+    }> = [];
 
     for (const [colName, colEntries] of Object.entries<any[]>(content)) {
       if (Array.isArray(colEntries)) {
@@ -99,34 +120,38 @@ function loadSeedEntries(): Array<{ id: string; collection: string; slug: string
 
     return entries;
   } catch (err) {
-    console.error('Error loading seed/seed.json:', err);
+    console.error("Error loading seed/seed.json:", err);
     return [];
   }
 }
 
 function extractRawText(portableOrHtml: any): string {
-  if (typeof portableOrHtml === 'string') return portableOrHtml;
+  if (typeof portableOrHtml === "string") return portableOrHtml;
   if (Array.isArray(portableOrHtml)) {
     return portableOrHtml
       .map((block) => {
         if (block?.children && Array.isArray(block.children)) {
-          return block.children.map((c: any) => c.text || '').join(' ');
+          return block.children.map((c: any) => c.text || "").join(" ");
         }
-        return '';
+        return "";
       })
-      .join('\n');
+      .join("\n");
   }
-  return '';
+  return "";
 }
 
 async function runAuditCommand(cli: CliArgs): Promise<number> {
-  console.log('\nEmDash SEO: Running Sitewide Technical SEO Audit...');
+  console.log("\nEmDash SEO: Running Sitewide Technical SEO Audit...");
   const entries = loadSeedEntries();
 
   if (entries.length === 0) {
-    console.log('No entries found in seed/seed.json. Running synthetic test verification.');
+    console.log(
+      "No entries found in seed/seed.json. Running synthetic test verification.",
+    );
   } else {
-    console.log(`Analyzing ${entries.length} published entries across collections...`);
+    console.log(
+      `Analyzing ${entries.length} published entries across collections...`,
+    );
   }
 
   let totalScore = 0;
@@ -137,51 +162,67 @@ async function runAuditCommand(cli: CliArgs): Promise<number> {
   for (const entry of entries) {
     const rawText = extractRawText(entry.data.content);
     const report = analyzeContent({
-      title: entry.data.title || '',
+      title: entry.data.title || "",
       content: rawText,
       focusKeywords: entry.data?.seo?.focusKeywords || [],
-      metaDescription: entry.data?.seo?.metaDescription || entry.data.excerpt || '',
+      metaDescription:
+        entry.data?.seo?.metaDescription || entry.data.excerpt || "",
       slug: entry.slug,
     });
 
     totalScore += report.score;
     evaluatedCount++;
 
-    const errors = report.checks.filter((c) => !c.passed && c.severity === 'error');
-    const warnings = report.checks.filter((c) => !c.passed && c.severity === 'warning');
+    const errors = report.checks.filter(
+      (c) => !c.passed && c.severity === "error",
+    );
+    const warnings = report.checks.filter(
+      (c) => !c.passed && c.severity === "warning",
+    );
     criticalCount += errors.length;
     warningCount += warnings.length;
 
     if (errors.length > 0) {
-      console.log(`  [CRITICAL] [${entry.collection}/${entry.slug}] Score: ${report.score}/100`);
+      console.log(
+        `  [CRITICAL] [${entry.collection}/${entry.slug}] Score: ${report.score}/100`,
+      );
       for (const err of errors) {
         console.log(`     - Critical: ${err.message}`);
       }
     }
   }
 
-  const averageScore = evaluatedCount > 0 ? Math.round(totalScore / evaluatedCount) : 100;
-  console.log('\n========================================');
+  const averageScore =
+    evaluatedCount > 0 ? Math.round(totalScore / evaluatedCount) : 100;
+  console.log("\n========================================");
   console.log(`Overall SEO Health Score: ${averageScore}/100`);
-  console.log(`Issues: ${criticalCount} Critical, ${warningCount} Warnings across ${evaluatedCount} entries.`);
-  console.log('========================================\n');
+  console.log(
+    `Issues: ${criticalCount} Critical, ${warningCount} Warnings across ${evaluatedCount} entries.`,
+  );
+  console.log("========================================\n");
 
   if (cli.failOnCritical && criticalCount > 0) {
-    console.error(`Audit Gate Failed: ${criticalCount} critical issues detected (--fail-on-critical).`);
+    console.error(
+      `Audit Gate Failed: ${criticalCount} critical issues detected (--fail-on-critical).`,
+    );
     return 1;
   }
 
   if (cli.threshold !== undefined && averageScore < cli.threshold) {
-    console.error(`Audit Gate Failed: Score ${averageScore} is below threshold ${cli.threshold} (--threshold=${cli.threshold}).`);
+    console.error(
+      `Audit Gate Failed: Score ${averageScore} is below threshold ${cli.threshold} (--threshold=${cli.threshold}).`,
+    );
     return 1;
   }
 
-  console.log('SEO Quality Gate Passed!');
+  console.log("SEO Quality Gate Passed!");
   return 0;
 }
 
 async function runBlogAuditCommand(cli: CliArgs): Promise<number> {
-  const entries = loadSeedEntries().filter((e) => e.collection === 'posts' || !cli.collection);
+  const entries = loadSeedEntries().filter(
+    (e) => e.collection === "posts" || !cli.collection,
+  );
   const sample = entries.slice(0, 50);
   let total = 0;
   let pass90 = 0;
@@ -189,16 +230,19 @@ async function runBlogAuditCommand(cli: CliArgs): Promise<number> {
     const res = auditBlogDeliveryContract({
       title: entry.data.title || entry.slug,
       slug: entry.slug,
-      metaDescription: entry.data?.seo?.metaDescription || entry.data.excerpt || '',
+      metaDescription:
+        entry.data?.seo?.metaDescription || entry.data.excerpt || "",
       content: extractRawText(entry.data.content),
       focusKeywords: entry.data?.seo?.focusKeywords || [],
-      authorName: entry.data?.author || 'Editorial Team',
+      authorName: entry.data?.author || "Editorial Team",
     });
     total += res.totalScore;
     if (res.readyToPublish) pass90++;
   }
   const avg = sample.length > 0 ? Math.round(total / sample.length) : 100;
-  console.log(`\n5-Gate Blog Delivery Audit (${sample.length} entries): Avg ${avg}/100 (${pass90} passing 90+ gate)\n`);
+  console.log(
+    `\n5-Gate Blog Delivery Audit (${sample.length} entries): Avg ${avg}/100 (${pass90} passing 90+ gate)\n`,
+  );
   if (cli.threshold !== undefined && avg < cli.threshold) return 1;
   return 0;
 }
@@ -210,7 +254,8 @@ async function runGeoAuditCommand(cli: CliArgs): Promise<number> {
     const res = computeCompositeSeoGeoScore({
       content: extractRawText(entry.data.content),
       title: entry.data.title || entry.slug,
-      metaDescription: entry.data?.seo?.metaDescription || entry.data.excerpt || '',
+      metaDescription:
+        entry.data?.seo?.metaDescription || entry.data.excerpt || "",
       focusKeyword: entry.data?.seo?.focusKeywords?.[0],
       canonicalUrl: `https://example.com/${entry.collection}/${entry.slug}/`,
       enableLlmsTxt: true,
@@ -219,14 +264,16 @@ async function runGeoAuditCommand(cli: CliArgs): Promise<number> {
     total += res.compositeScore;
   }
   const avg = sample.length > 0 ? Math.round(total / sample.length) : 100;
-  console.log(`\n6-Pillar Composite SEO/GEO Audit (${sample.length} entries): Avg ${avg}/100\n`);
+  console.log(
+    `\n6-Pillar Composite SEO/GEO Audit (${sample.length} entries): Avg ${avg}/100\n`,
+  );
   if (cli.threshold !== undefined && avg < cli.threshold) return 1;
   return 0;
 }
 
 async function runBriefCommand(cli: CliArgs): Promise<number> {
   const brief = generateBlogBrief({
-    topic: cli.topic || 'Cloudflare Workers Edge CMS Architecture',
+    topic: cli.topic || "Cloudflare Workers Edge CMS Architecture",
     intent: cli.intent,
   });
   console.log(brief.outlineMarkdown);
@@ -246,22 +293,25 @@ async function runDecayCommand(): Promise<number> {
   }));
   const clusters = auditTopicClusters(entries);
   const decay = detectContentDecay(entries);
-  console.log(`\nTopic Clusters: ${clusters.hubsCount} hubs, ${clusters.spokesCount} spokes | Decaying entries: ${decay.length}\n`);
+  console.log(
+    `\nTopic Clusters: ${clusters.hubsCount} hubs, ${clusters.spokesCount} spokes | Decaying entries: ${decay.length}\n`,
+  );
   return 0;
 }
 
 async function runPrecomputeCommand(cli: CliArgs): Promise<number> {
-  console.log('\nEmDash SEO: Pre-Computing Edge Delivery Cache...');
+  console.log("\nEmDash SEO: Pre-Computing Edge Delivery Cache...");
   const entries = loadSeedEntries();
   const options: SeoPluginOptions = {
     ...DEFAULT_OPTIONS,
-    siteUrl: 'https://example.com',
-    siteName: 'Modern Service Co',
+    siteUrl: "https://example.com",
+    siteName: "Modern Service Co",
   };
 
-  const filtered = cli.collection && cli.collection.length > 0
-    ? entries.filter((e) => cli.collection!.includes(e.collection))
-    : entries;
+  const filtered =
+    cli.collection && cli.collection.length > 0
+      ? entries.filter((e) => cli.collection!.includes(e.collection))
+      : entries;
 
   let compiledCount = 0;
   const startTime = Date.now();
@@ -288,13 +338,15 @@ async function runPrecomputeCommand(cli: CliArgs): Promise<number> {
   }
 
   const duration = Date.now() - startTime;
-  console.log(`Successfully compiled ${compiledCount} entries in ${duration}ms (${(duration / Math.max(1, compiledCount)).toFixed(2)}ms/entry).`);
+  console.log(
+    `Successfully compiled ${compiledCount} entries in ${duration}ms (${(duration / Math.max(1, compiledCount)).toFixed(2)}ms/entry).`,
+  );
   return 0;
 }
 
 async function runReindexLinksCommand(): Promise<number> {
   const entries = loadSeedEntries();
-  const siteOrigin = 'https://example.com';
+  const siteOrigin = "https://example.com";
 
   const linkGraph: Array<{
     id: string;
@@ -331,12 +383,20 @@ async function runReindexLinksCommand(): Promise<number> {
   }
 
   const orphans = detectOrphanPages(
-    entries.map((e) => ({ id: e.id, slug: e.slug, title: e.data.title || e.slug })),
-    linkGraph
+    entries.map((e) => ({
+      id: e.id,
+      slug: e.slug,
+      title: e.data.title || e.slug,
+    })),
+    linkGraph,
   );
 
-  console.log(`Index Summary: ${internalLinksFound} internal links, ${externalLinksFound} external links recorded.`);
-  console.log(`Orphan Pages Detected: ${orphans.length} page(s) with 0 inbound internal links.`);
+  console.log(
+    `Index Summary: ${internalLinksFound} internal links, ${externalLinksFound} external links recorded.`,
+  );
+  console.log(
+    `Orphan Pages Detected: ${orphans.length} page(s) with 0 inbound internal links.`,
+  );
   return 0;
 }
 
@@ -368,23 +428,23 @@ export async function main(argv: string[] = process.argv): Promise<number> {
   const cli = parseCliArgs(argv);
 
   switch (cli.command) {
-    case 'audit':
+    case "audit":
       return await runAuditCommand(cli);
-    case 'blog-audit':
+    case "blog-audit":
       return await runBlogAuditCommand(cli);
-    case 'geo-audit':
+    case "geo-audit":
       return await runGeoAuditCommand(cli);
-    case 'brief':
+    case "brief":
       return await runBriefCommand(cli);
-    case 'decay':
+    case "decay":
       return await runDecayCommand();
-    case 'precompute':
+    case "precompute":
       return await runPrecomputeCommand(cli);
-    case 'reindex-links':
+    case "reindex-links":
       return await runReindexLinksCommand();
-    case 'prune':
+    case "prune":
       return await runPruneCommand(cli);
-    case 'help':
+    case "help":
     default:
       printHelp();
       return 0;

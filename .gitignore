@@ -4,6 +4,7 @@ dist/
 .astro/
 .emdash/
 .wrangler/
+.cloudflare/
 data.db*
 *.db
 *.db-journal
