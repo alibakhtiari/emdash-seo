@@ -5,6 +5,7 @@
     "module": "ESNext",
     "target": "ESNext",
     "jsx": "react-jsx",
+    "types": ["bun"],
     "paths": {
       "@emdash/plugin-seo": ["./packages/emdash-seo/src/index.ts"],
       "@emdash/plugin-seo/*": ["./packages/emdash-seo/src/*"]
