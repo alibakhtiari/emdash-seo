@@ -15,7 +15,7 @@ Workers free-tier safe (< 10 ms CPU, string buffers, capped loops), native plugi
 contract (`format: "native"` in `packages/emdash-seo/src/index.ts`), single
 **WebABC SEO** sidebar item. No fiction: error paths fail loudly, no seeded data.
 
-Verify per task: `pnpm vitest run`, `pnpm run typecheck`, `pnpm run lint`.
+Verify per task: `bun run test`, `bun run check`, `bun run lint`.
 
 ## Shipped in v1.5.0 (2026-11-18)
 

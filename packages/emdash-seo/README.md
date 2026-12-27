@@ -40,7 +40,7 @@ Enterprise Search, Generative AI (GEO), and Answer Engine Optimization (AEO) Sui
 ## 📦 Installation
 
 ```bash
-pnpm add @emdash/plugin-seo
+bun add @emdash/plugin-seo
 ```
 
 ---

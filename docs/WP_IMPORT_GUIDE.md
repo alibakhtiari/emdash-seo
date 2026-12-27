@@ -28,7 +28,7 @@ WordPress (v5.6+) has native Application Passwords built into core. EmDash's off
 
 1. Start your development server:
    ```bash
-   pnpm run dev
+   bun run dev
    ```
 2. Open your browser and navigate to:
    `http://localhost:4321/_emdash/admin` $\rightarrow$ **Settings** $\rightarrow$ **Transfer / Import**

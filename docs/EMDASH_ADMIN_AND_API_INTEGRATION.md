@@ -165,21 +165,21 @@ To integrate with automated CI/CD deployment pipelines, headless static builds, 
 # 1. Sitewide Technical SEO Audit
 # Evaluates all published entries against technical SEO criteria.
 # Exits with status code 1 if critical issues exceed threshold (ideal for CI/CD gates).
-pnpm run emdash seo:audit --fail-on-critical
+bun run seo:audit --fail-on-critical
 
 # 2. Warm & Pre-Compute Head Cache
 # Iterates through all published entries in Cloudflare D1 and populates
 # _cachedHead and _cachedSchemaGraph for sub-0.1ms edge SSR delivery.
-pnpm run emdash seo:precompute --collection=posts,pages,services
+bun run seo:precompute --collection=posts,pages,services
 
 # 3. Rebuild Internal Link Graph
 # Re-analyzes all content links, populates the seo_link_graph table,
 # and outputs an inventory of detected orphan pages.
-pnpm run emdash seo:reindex-links
+bun run seo:reindex-links
 
 # 4. Database Hygiene & Pruning
 # Prunes 404 records older than 30 days and removes obsolete audit snapshots.
-pnpm run emdash seo:prune --days=30
+bun run seo:prune --days=30
 ```
 
 ### 4.2 CI/CD Deployment Gate Example
@@ -194,9 +194,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
+      - uses: oven-sh/setup-bun@v2
       - name: Run SEO CI Quality Gate
         run: |
-          pnpm install
-          pnpm run emdash seo:audit --threshold=80
+          bun install
+          bun run seo:audit --threshold=80
 ```

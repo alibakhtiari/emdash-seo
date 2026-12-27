@@ -209,7 +209,7 @@ Test Files  8 passed (8)
 ### TypeScript & Astro Diagnostics
 
 ```bash
-$ pnpm run typecheck
+$ bun run check
 Result (66 files): 
 - 0 errors
 - 0 warnings
@@ -219,14 +219,14 @@ Result (66 files):
 ### ESLint Flat Configuration
 
 ```bash
-$ pnpm run lint
+$ bun run lint
 # 0 errors, 0 warnings
 ```
 
 ### Cloudflare Workers Production Bundle
 
 ```bash
-$ pnpm run build
+$ bun run build
 Server built in 3.03s
 [emdash] Build complete
 ```

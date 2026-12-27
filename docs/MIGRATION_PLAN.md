@@ -143,6 +143,6 @@ sequenceDiagram
     Hook->>Hook: Parse Rank Math/Yoast SEO meta, extract FAQs, and strip static TOC
     Hook->>D1: Save normalized entries to D1 with data.seo
     Admin->>Helper: Export wp_rank_math_redirections into edge redirects table
-    Admin->>Astro: Run pnpm dev to verify preview & SEO audit
+    Admin->>Astro: Run bun dev to verify preview & SEO audit
     Astro->>Admin: 100/100 Health Score & SERP Previews verified
 ```
