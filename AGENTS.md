@@ -72,7 +72,7 @@ bun run preview          # Preview local production build
 │   ├── PRD.md                   # Product Requirements Document
 │   ├── MIGRATION_PLAN.md        # Site inventory, Kadence mappings, and redirect map
 │   ├── SEO_PLUGIN_ARCHITECTURE.md # Technical design of @emdash/plugin-seo
-│   ├── WP_IMPORT_GUIDE.md       # WordPress REST API auth & meta mappings
+│   ├── MIGRATION_PLAN.md       # WordPress REST API auth & meta mappings
 │   ├── EMDASH_ASTRO_NATIVE_COMPARISON.md # Native vs Plugin audit & extension guide
 │   └── references/
 │       └── EMDASH_BUILTIN_SEO.md # Official EmDash built-in SEO reference guide
@@ -120,7 +120,7 @@ EmDash provides baseline SEO out-of-the-box:
 3. **Core Protocols:** EmDash automatically serves `/sitemap.xml`, `/sitemap-{collection}.xml`, and `/robots.txt`.
 4. **Edge Redirects & 404 Logging:** EmDash handles path redirects (301, 302, 307, 308, 410) and tracks 404 errors in SQLite / D1.
 
-👉 **Complete Built-in SEO Guide:** See [`docs/references/EMDASH_BUILTIN_SEO.md`](docs/references/EMDASH_BUILTIN_SEO.md) for full official documentation.
+👉 **Complete Built-in SEO Guide:** See [`docs/EMDASH_ASTRO_NATIVE_COMPARISON.md`](docs/EMDASH_ASTRO_NATIVE_COMPARISON.md) for full official documentation.
 
 ### How `@emdash/plugin-seo` Extends Built-in SEO:
 

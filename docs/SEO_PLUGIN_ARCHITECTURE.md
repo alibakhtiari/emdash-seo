@@ -16,7 +16,7 @@ The **WebABC SEO Suite** (`webabcSeoPlugin`) is built with four core design tene
    - Zero Unicode emojis: UI elements use typed SVG icons exclusively (`src/admin/icons.tsx`).
    - Clean unified admin hub: registers a single `WebABC SEO` item in the EmDash navigation menu, providing top tabs for Settings, SERP/Social Preview, Hemingway Readability, Image Alt Auditor, and Fuzzy 301 Redirects.
 4. **Best-of-WordPress SEO Parity & Native Interoperability:**
-   - Complements EmDash's built-in SEO features (see [`docs/references/EMDASH_BUILTIN_SEO.md`](references/EMDASH_BUILTIN_SEO.md)).
+   - Complements EmDash's built-in SEO features (see [`docs/EMDASH_ASTRO_NATIVE_COMPARISON.md`](EMDASH_ASTRO_NATIVE_COMPARISON.md)).
    - Native equivalents for Rank Math Pro and Yoast SEO Premium features: variable templating, real-time on-page content scoring, dynamic XML sitemaps, robots.txt, connected JSON-LD `@graph`, redirect engine, 404 monitoring, internal link graph, and GEO/AEO optimization.
 
 ---

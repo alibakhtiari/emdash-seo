@@ -60,7 +60,7 @@ Built as an **in-process Native Plugin**, it bypasses the requirement for Cloudf
 │   ├── PRD.md                      # Product Requirement Document
 │   ├── MIGRATION_PLAN.md           # Step-by-step WordPress migration plan
 │   ├── SEO_PLUGIN_ARCHITECTURE.md  # Deep technical architecture of WebABC SEO
-│   └── WP_IMPORT_GUIDE.md          # WordPress connection & Rank Math/Yoast mapping table
+│   └── MIGRATION_PLAN.md          # WordPress connection & Rank Math/Yoast mapping table
 ├── packages/
 │   └── emdash-seo/                 # WebABC SEO Suite Plugin (@emdash/plugin-seo)
 │       ├── package.json
@@ -149,7 +149,7 @@ bun run quality           # Run fmt check, lint, typecheck, and tests
 - [PRD (Product Requirement Document)](docs/PRD.md)
 - [WebABC SEO Plugin Architecture](docs/SEO_PLUGIN_ARCHITECTURE.md)
 - [WordPress to Astro Migration Plan](docs/MIGRATION_PLAN.md)
-- [WordPress Import & Meta Mapping Guide](docs/WP_IMPORT_GUIDE.md)
+- [WordPress Import & Meta Mapping Guide](docs/MIGRATION_PLAN.md)
 
 ---
 
