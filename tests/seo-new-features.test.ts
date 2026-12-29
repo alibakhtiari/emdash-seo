@@ -21,6 +21,8 @@ import { buildAlternateLinks } from "../packages/emdash-seo/src/engine/hreflang.
 import { buildSocialContributions } from "../packages/emdash-seo/src/engine/metadata-social.js";
 import { handleDynamicOgCardSvg } from "../packages/emdash-seo/src/routes/agentic-discovery.js";
 import { handleMarkdownRepresentation } from "../packages/emdash-seo/src/routes/agentic-endpoints.js";
+import { parseRedirectsCsv } from "../packages/emdash-seo/src/routes/api-v1/redirects.js";
+import { runSeoDigest } from "../packages/emdash-seo/src/engine/digest.js";
 
 const TEST_ORIGIN = DEFAULT_OPTIONS.siteUrl.replace(/\/+$/, "");
 
@@ -325,5 +327,44 @@ describe("EmDash 1.8.0 Edge & SEO new features", () => {
       DEFAULT_OPTIONS,
     );
     expect(mdRes.status).toBe(404);
+  });
+
+  it("rejects unsafe redirect destinations/ReDoS patterns and email header injection in digest", async () => {
+    const csv = [
+      "pattern,destination,statusCode,comparison",
+      "/good,/target,301,exact",
+      "/xss,javascript:alert(1),301,exact",
+      "/proto,//evil.invalid/path,301,exact",
+      "/(a+)+$,/safe,301,regex",
+    ].join("\n");
+    const parsed = parseRedirectsCsv(csv);
+    expect(parsed.map((r) => r.pattern)).toEqual(["/good"]);
+
+    let sent = false;
+    const digestRes = await runSeoDigest(
+      {
+        settings: {
+          get: async (k: string) =>
+            k === "digest_enabled"
+              ? "true"
+              : k === "digest_email"
+                ? "admin@site.test\r\nBcc: evil@site.test"
+                : undefined,
+        },
+        content: {
+          list: async () => ({
+            items: [{ id: "1", slug: "post", status: "published", data: { title: "Post" } }],
+          }),
+        },
+        email: {
+          send: async () => {
+            sent = true;
+          },
+        },
+      },
+      DEFAULT_OPTIONS,
+    );
+    expect(digestRes.emailed).toBe(false);
+    expect(sent).toBe(false);
   });
 });
