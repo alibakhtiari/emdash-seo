@@ -3,6 +3,7 @@ import {
   createPlugin,
   validateSchemaGraph,
   evaluateKeywordDistribution,
+  flattenRedirectChains,
   renderSitemapIndex,
   renderRobotsAsync,
 } from "../packages/emdash-seo/src/index.js";
@@ -287,5 +288,28 @@ describe("Rank Math PRO / Yoast Premium & 2026 GEO/AEO features", () => {
     expect(stuffed.recommendations.some((r) => r.includes("stuffing"))).toBe(
       true,
     );
+  });
+
+  it("flattens multi-hop redirect chains, preserves terminal 410s, and guards loops", () => {
+    const plugin = createPlugin();
+    expect(plugin.mcp.tools.flatten_redirect_chains).toBeDefined();
+    expect(plugin.routes["mcp/redirects-flatten"].methods).toContain("POST");
+    expect(plugin.routes["v1/redirects/flatten"]).toBeDefined();
+
+    const report = flattenRedirectChains([
+      { id: "r1", pattern: "/old", destination: "/mid", statusCode: 301, comparison: "exact", status: "active" },
+      { id: "r2", pattern: "/mid", destination: "/final", statusCode: 301, comparison: "exact", status: "active" },
+      { id: "r3", pattern: "/legacy", destination: "/gone", statusCode: 301, comparison: "exact", status: "active" },
+      { id: "r4", pattern: "/gone", destination: "", statusCode: 410, comparison: "exact", status: "active" },
+      { id: "r5", pattern: "/loop-a", destination: "/loop-b", statusCode: 301, comparison: "exact", status: "active" },
+      { id: "r6", pattern: "/loop-b", destination: "/loop-a", statusCode: 301, comparison: "exact", status: "active" },
+    ]);
+
+    expect(report.flattenedCount).toBe(2);
+    expect(report.rules.find((r) => r.id === "r1")?.destination).toBe("/final");
+    expect(report.rules.find((r) => r.id === "r3")?.statusCode).toBe(410);
+    expect(report.rules.find((r) => r.id === "r3")?.destination).toBe("");
+    expect(report.loopsDetected).toContain("/loop-a");
+    expect(report.rules.find((r) => r.id === "r5")?.destination).toBe("/loop-b");
   });
 });
