@@ -236,45 +236,64 @@ Use a steam extractor.`,
       expect(parsed["@context"]).toBe("https://schema.org");
       expect(Array.isArray(parsed["@graph"])).toBe(true);
 
-      const nodes = parsed["@graph"] as any[];
+      const nodes = parsed["@graph"] as Array<{
+        "@type"?: string | string[];
+        "@id"?: string;
+        about?: Array<Record<string, unknown>>;
+        [k: string]: unknown;
+      }>;
       const types = nodes.map((n) =>
         Array.isArray(n["@type"]) ? n["@type"].join(",") : n["@type"],
       );
 
-      expect(types.some((t) => t.includes("WebSite"))).toBe(true);
+      expect(types.some((t) => String(t).includes("WebSite"))).toBe(true);
       expect(
         types.some(
-          (t) => t.includes("LocalBusiness") || t.includes("Organization"),
+          (t) =>
+            String(t).includes("LocalBusiness") ||
+            String(t).includes("Organization"),
         ),
       ).toBe(true);
-      expect(types.some((t) => t.includes("WebPage"))).toBe(true);
-      expect(types.some((t) => t.includes("BreadcrumbList"))).toBe(true);
-      expect(types.some((t) => t.includes("Article"))).toBe(true);
-      expect(types.some((t) => t.includes("FAQPage"))).toBe(true);
-      expect(types.some((t) => t.includes("ItemList"))).toBe(true); // From TOC headings
+      expect(types.some((t) => String(t).includes("WebPage"))).toBe(true);
+      expect(types.some((t) => String(t).includes("BreadcrumbList"))).toBe(
+        true,
+      );
+      expect(types.some((t) => String(t).includes("Article"))).toBe(true);
+      expect(types.some((t) => String(t).includes("FAQPage"))).toBe(true);
+      expect(types.some((t) => String(t).includes("ItemList"))).toBe(true); // From TOC headings
 
       // Check connected @id references
       const webpageNode = nodes.find((n) => n["@type"] === "WebPage");
-      expect(webpageNode.isPartOf["@id"]).toBe("https://example.com/#website");
-      const aboutRefs = Array.isArray(webpageNode.about)
-        ? webpageNode.about
-        : [webpageNode.about];
+      expect(
+        (webpageNode?.isPartOf as { "@id"?: string } | undefined)?.["@id"],
+      ).toBe("https://example.com/#website");
+      const aboutRefs = (
+        Array.isArray(webpageNode?.about)
+          ? webpageNode.about
+          : webpageNode?.about
+            ? [webpageNode.about]
+            : []
+      ) as Array<Record<string, unknown>>;
       expect(
         aboutRefs.some(
-          (a: any) => a["@id"] === "https://example.com/#organization",
+          (a: Record<string, unknown>) =>
+            a["@id"] === "https://example.com/#organization",
         ),
       ).toBe(true);
       expect(
         aboutRefs.some(
-          (a: any) => a["@type"] === "Thing" && typeof a.name === "string",
+          (a: Record<string, unknown>) =>
+            a["@type"] === "Thing" && typeof a.name === "string",
         ),
       ).toBe(true);
 
       const articleNode = nodes.find((n) => n["@type"] === "Article");
-      expect(articleNode.isPartOf["@id"]).toBe(
-        "https://example.com/blog/carpet-cleaning-tips#webpage",
+      expect(
+        (articleNode?.isPartOf as { "@id"?: string } | undefined)?.["@id"],
+      ).toBe("https://example.com/blog/carpet-cleaning-tips#webpage");
+      expect((articleNode?.author as { name?: string } | undefined)?.name).toBe(
+        "Sarah Jenkins",
       );
-      expect(articleNode.author.name).toBe("Sarah Jenkins");
     });
 
     it("prevents script tag breakout by escaping closing tags", () => {

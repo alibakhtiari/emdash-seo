@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import type { SeoPluginOptions } from "../packages/emdash-seo/src/types.js";
 import {
   requireSeoCapFor,
   canManageModule,
@@ -53,7 +54,7 @@ describe("Weekly digest honesty", () => {
     const disabled = await runSeoDigest({}, {
       siteUrl: "https://example.com",
       siteName: "Ex",
-    } as any);
+    } as SeoPluginOptions);
     expect(disabled).toEqual({
       ran: false,
       emailed: false,
@@ -84,7 +85,7 @@ describe("Weekly digest honesty", () => {
           }),
         },
       },
-      { siteUrl: "https://example.com", siteName: "Ex" } as any,
+      { siteUrl: "https://example.com", siteName: "Ex" } as SeoPluginOptions,
     );
     expect(noProvider.ran).toBe(true);
     expect(noProvider.emailed).toBe(false);

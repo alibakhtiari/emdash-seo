@@ -176,15 +176,16 @@ describe("Public Schema Map & EmDash page:metadata Hook", () => {
     // JSON format
     const jsonRes = await renderSchemaMap(
       {
-        request: {
-          url: "https://example.com/api/schema-map",
-          headers: new Headers({ accept: "application/json" }),
-        },
+        request: new Request("https://example.com/api/schema-map", {
+          headers: { accept: "application/json" },
+        }),
       },
       DEFAULT_OPTIONS,
     );
     expect(jsonRes.status).toBe(200);
-    const data = (await jsonRes.json()) as { items: any[] };
+    const data = (await jsonRes.json()) as {
+      items: Array<Record<string, unknown>>;
+    };
     expect(data.items).toBeDefined();
     expect(data.items.length).toBeGreaterThan(0);
   });

@@ -229,14 +229,59 @@ describe("Cherry-Picked Joost de Valk Features", () => {
         expect(hook).toBeDefined();
         // EmDash 1.1.0 sortHooks does: hook.dependencies.every(...)
         // hook.dependencies MUST be an array, never undefined!
-        expect(Array.isArray((hook as any).dependencies)).toBe(true);
-        expect(typeof (hook as any).priority).toBe("number");
-        expect(typeof (hook as any).handler).toBe("function");
-        expect(typeof (hook as any).pluginId).toBe("string");
+        expect(
+          Array.isArray(
+            (
+              hook as unknown as {
+                dependencies: string[];
+                priority: number;
+                handler: unknown;
+                pluginId: string;
+              }
+            ).dependencies,
+          ),
+        ).toBe(true);
+        expect(
+          typeof (
+            hook as unknown as {
+              dependencies: string[];
+              priority: number;
+              handler: unknown;
+              pluginId: string;
+            }
+          ).priority,
+        ).toBe("number");
+        expect(
+          typeof (
+            hook as unknown as {
+              dependencies: string[];
+              priority: number;
+              handler: unknown;
+              pluginId: string;
+            }
+          ).handler,
+        ).toBe("function");
+        expect(
+          typeof (
+            hook as unknown as {
+              dependencies: string[];
+              priority: number;
+              handler: unknown;
+              pluginId: string;
+            }
+          ).pluginId,
+        ).toBe("string");
 
         // Verify executing every() never throws
         expect(() => {
-          (hook as any).dependencies.every((dep: string) => dep.length > 0);
+          (
+            hook as unknown as {
+              dependencies: string[];
+              priority: number;
+              handler: unknown;
+              pluginId: string;
+            }
+          ).dependencies.every((dep: string) => dep.length > 0);
         }).not.toThrow();
       }
     });

@@ -14,6 +14,125 @@ import {
 } from "../packages/emdash-seo/src/index.js";
 import { DEFAULT_OPTIONS } from "../packages/emdash-seo/src/config.js";
 
+interface ErrorResponse {
+  error: string;
+}
+
+interface MetaSeo {
+  metaTitle?: string;
+  metaDescription?: string;
+  focusKeywords: string[];
+  noIndex: boolean;
+}
+
+interface HeadContribution {
+  kind?: string;
+  name?: string;
+  content?: string;
+}
+
+interface MetaResponse {
+  success: boolean;
+  collection: string;
+  id: string;
+  seo: MetaSeo;
+  head: HeadContribution[];
+  schemaGraph: Record<string, unknown> | null;
+}
+
+interface AnalyzeResponse {
+  entityCoverageIndex: number;
+  grade: string;
+  entitiesDetected: Array<{
+    name: string;
+    salienceScore: number;
+    inHeadings: boolean;
+  }>;
+  entityGaps: Array<{
+    entity: string;
+    recommendedCategory?: string;
+    importance: string;
+  }>;
+  readability: {
+    fleschReadingEase: number;
+    grade: string;
+    hardSentencesCount: number;
+  };
+  technicalChecks: {
+    h1Valid: boolean;
+    imagesWithAlt: boolean;
+    metaDescriptionLength: number;
+  };
+}
+
+interface LinkOpportunitiesResponse {
+  success: boolean;
+  id: string;
+  total: number;
+  opportunities: Array<{
+    targetId: string;
+    matchedKeyword: string;
+    snippet: string;
+  }>;
+}
+
+interface AuditSnapshotShape {
+  id: string;
+  healthScore: number;
+  totalPages: number;
+  report: Array<{ url: string; issues: string[] }>;
+}
+
+interface AuditRunResponse {
+  success: boolean;
+  audit: AuditSnapshotShape;
+}
+
+interface AuditLatestResponse {
+  success: boolean;
+  audit: { id: string; healthScore: number } | null;
+  message?: string;
+  history: Array<{ healthScore: number }>;
+}
+
+interface RedirectsListResponse {
+  success: boolean;
+  page: number;
+  limit: number;
+  total: number;
+  items: Array<{ pattern: string; destination: string }>;
+}
+
+interface RedirectsCreateResponse {
+  success: boolean;
+  count: number;
+  rules: Array<{ pattern: string; destination: string; statusCode: number }>;
+}
+
+interface NotFoundResponse {
+  success: boolean;
+  total: number;
+  items: Array<{
+    path: string;
+    count: number;
+    topReferrer?: string;
+    lastSeen?: string;
+  }>;
+}
+
+interface AnswersResponse {
+  success: boolean;
+  directAnswer: string | null;
+  faqs: Array<{ question: string; answer: string }>;
+  cites: string[];
+}
+
+interface FanoutResponse {
+  success: boolean;
+  submitted: number;
+  total: number;
+}
+
 describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () => {
   const options = {
     ...DEFAULT_OPTIONS,
@@ -61,7 +180,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       const res = await handleSeoMetaGet(ctx, options);
       expect(res.status).toBe(200);
 
-      const json: any = await res.json();
+      const json = (await res.json()) as MetaResponse;
       expect(json.success).toBe(true);
       expect(json.collection).toBe("posts");
       expect(json.id).toBe("post-1");
@@ -69,7 +188,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       expect(json.seo.focusKeywords).toContain("carpet cleaning tips");
       expect(Array.isArray(json.head)).toBe(true);
       expect(json.schemaGraph).toBeDefined();
-      expect(json.schemaGraph["@context"]).toBe("https://schema.org");
+      expect(json.schemaGraph?.["@context"]).toBe("https://schema.org");
     });
 
     it("extracts collection and id from URL path when not in ctx.params", async () => {
@@ -100,7 +219,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       const res = await handleSeoMetaGet(ctx, options);
       expect(res.status).toBe(200);
-      const json: any = await res.json();
+      const json = (await res.json()) as MetaResponse;
       expect(json.collection).toBe("services");
       expect(json.id).toBe("service-deep-clean");
       expect(json.seo.metaTitle).toBe("Professional Deep Cleaning Service");
@@ -116,7 +235,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       const res = await handleSeoMetaGet(ctx, options);
       expect(res.status).toBe(404);
-      const json: any = await res.json();
+      const json = (await res.json()) as ErrorResponse;
       expect(json.error).toContain("Entry not found");
     });
 
@@ -129,14 +248,19 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       const res = await handleSeoMetaGet(ctx, options);
       expect(res.status).toBe(400);
-      const json: any = await res.json();
+      const json = (await res.json()) as ErrorResponse;
       expect(json.error).toContain("Missing required route parameters");
     });
   });
 
   describe("2. handleSeoMetaPut (PUT /_emdash/api/seo/v1/meta/:collection/:id)", () => {
     it("updates SEO metadata, saves to content repository, and recalculates head/schema", async () => {
-      let storedEntry = {
+      let storedEntry: {
+        id: string;
+        slug: string;
+        title: string;
+        data: Record<string, unknown>;
+      } = {
         id: "post-1",
         slug: "posts/carpet-cleaning",
         title: "Carpet Cleaning",
@@ -171,12 +295,16 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
         ),
         content: {
           get: async (_col: string, _id: string) => storedEntry,
-          update: async (_col: string, _id: string, patch: any) => {
+          update: async (
+            _col: string,
+            _id: string,
+            patch: { data?: Record<string, unknown> },
+          ) => {
             storedEntry = {
               ...storedEntry,
               data: {
                 ...storedEntry.data,
-                ...patch.data,
+                ...(patch.data ?? {}),
               },
             };
             return storedEntry;
@@ -187,7 +315,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       const res = await handleSeoMetaPut(ctx, options);
       expect(res.status).toBe(200);
 
-      const json: any = await res.json();
+      const json = (await res.json()) as MetaResponse;
       expect(json.success).toBe(true);
       expect(json.collection).toBe("posts");
       expect(json.id).toBe("post-1");
@@ -201,7 +329,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       // Verify head and schema recomputation
       expect(Array.isArray(json.head)).toBe(true);
-      const robotsContrib = json.head.find((c: any) => c.name === "robots");
+      const robotsContrib = json.head.find((c) => c.name === "robots");
       expect(robotsContrib?.content).toContain("noindex");
     });
 
@@ -223,7 +351,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       const res = await handleSeoMetaPut(ctx, options);
       expect(res.status).toBe(404);
-      const json: any = await res.json();
+      const json = (await res.json()) as ErrorResponse;
       expect(json.error).toContain("Entry not found");
     });
   });
@@ -254,7 +382,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       const res = await handleStatelessAnalyze(ctx, options);
       expect(res.status).toBe(200);
 
-      const json: any = await res.json();
+      const json = (await res.json()) as AnalyzeResponse;
 
       // 1. Entity Coverage Index & Grade
       expect(typeof json.entityCoverageIndex).toBe("number");
@@ -264,7 +392,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       // 2. Entities Detected
       expect(Array.isArray(json.entitiesDetected)).toBe(true);
       expect(json.entitiesDetected.length).toBeGreaterThan(0);
-      const entityNames = json.entitiesDetected.map((e: any) => e.name);
+      const entityNames = json.entitiesDetected.map((e) => e.name);
       expect(
         entityNames.some(
           (name: string) =>
@@ -277,7 +405,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       // 3. Entity Gaps
       expect(Array.isArray(json.entityGaps)).toBe(true);
-      const gapNames = json.entityGaps.map((g: any) => g.entity);
+      const gapNames = json.entityGaps.map((g) => g.entity);
       expect(gapNames.length).toBeGreaterThan(0);
       expect(json.entityGaps[0].recommendedCategory).toBeDefined();
       expect(["critical", "recommended", "optional"]).toContain(
@@ -313,7 +441,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       const res = await handleStatelessAnalyze(ctx, options);
       expect(res.status).toBe(400);
-      const json: any = await res.json();
+      const json = (await res.json()) as ErrorResponse;
       expect(json.error).toContain("Missing required fields");
     });
   });
@@ -353,7 +481,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       const res = await handleLinkOpportunities(ctx, options);
       expect(res.status).toBe(200);
 
-      const json: any = await res.json();
+      const json = (await res.json()) as LinkOpportunitiesResponse;
       expect(json.success).toBe(true);
       expect(json.id).toBe("draft-sofa-care");
       expect(json.total).toBe(1);
@@ -375,7 +503,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       const res = await handleLinkOpportunities(ctx, options);
       expect(res.status).toBe(404);
-      const json: any = await res.json();
+      const json = (await res.json()) as ErrorResponse;
       expect(json.error).toContain("Entry not found");
     });
 
@@ -388,7 +516,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       const res = await handleLinkOpportunities(ctx, options);
       expect(res.status).toBe(400);
-      const json: any = await res.json();
+      const json = (await res.json()) as ErrorResponse;
       expect(json.error).toContain("Missing required route parameter");
     });
   });
@@ -427,7 +555,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       const runRes = await handleV1AuditRun(ctx, options);
       expect(runRes.status).toBe(200);
 
-      const runJson: any = await runRes.json();
+      const runJson = (await runRes.json()) as AuditRunResponse;
       expect(runJson.success).toBe(true);
       expect(runJson.audit).toBeDefined();
       expect(typeof runJson.audit.healthScore).toBe("number");
@@ -435,12 +563,10 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       expect(runJson.audit.report.length).toBe(2);
 
       // Verify detected issues in about page
-      const aboutReport = runJson.audit.report.find(
-        (p: any) => p.url === "/about",
-      );
+      const aboutReport = runJson.audit.report.find((p) => p.url === "/about");
       expect(aboutReport).toBeDefined();
       expect(
-        aboutReport.issues.some(
+        aboutReport?.issues.some(
           (i: string) =>
             i.includes("Missing meta description") || i.includes("short"),
         ),
@@ -449,16 +575,16 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       // 2. Fetch Latest Audit
       const latestRes = await handleV1AuditLatest({}, options);
       expect(latestRes.status).toBe(200);
-      const latestJson: any = await latestRes.json();
+      const latestJson = (await latestRes.json()) as AuditLatestResponse;
       expect(latestJson.success).toBe(true);
-      expect(latestJson.audit.id).toBe(runJson.audit.id);
-      expect(latestJson.audit.healthScore).toBe(runJson.audit.healthScore);
+      expect(latestJson.audit?.id).toBe(runJson.audit.id);
+      expect(latestJson.audit?.healthScore).toBe(runJson.audit.healthScore);
     });
 
     it("returns audit: null when latest is called before any audit was executed", async () => {
       const res = await handleV1AuditLatest({}, options);
       expect(res.status).toBe(200);
-      const json: any = await res.json();
+      const json = (await res.json()) as AuditLatestResponse;
       expect(json.success).toBe(true);
       expect(json.audit).toBeNull();
       expect(json.message).toContain("No sitewide audit has been executed yet");
@@ -479,7 +605,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       await handleV1AuditRun({ entries }, options);
       await handleV1AuditRun({ entries }, options);
       const res = await handleV1AuditLatest({}, options);
-      const json: any = await res.json();
+      const json = (await res.json()) as AuditLatestResponse;
       expect(Array.isArray(json.history)).toBe(true);
       expect(json.history.length).toBe(2);
       expect(typeof json.history[1].healthScore).toBe("number");
@@ -513,7 +639,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       const res = await handleV1Redirects(ctx, options);
       expect(res.status).toBe(200);
 
-      const json: any = await res.json();
+      const json = (await res.json()) as RedirectsListResponse;
       expect(json.success).toBe(true);
       expect(json.page).toBe(1);
       expect(json.limit).toBe(10);
@@ -542,7 +668,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       const res = await handleV1Redirects(ctx, options);
       expect(res.status).toBe(201);
 
-      const json: any = await res.json();
+      const json = (await res.json()) as RedirectsCreateResponse;
       expect(json.success).toBe(true);
       expect(json.count).toBe(1);
       expect(json.rules[0].pattern).toBe("/old-service-page");
@@ -558,10 +684,10 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
         },
         options,
       );
-      const getJson: any = await getRes.json();
-      expect(
-        getJson.items.some((r: any) => r.pattern === "/old-service-page"),
-      ).toBe(true);
+      const getJson = (await getRes.json()) as RedirectsListResponse;
+      expect(getJson.items.some((r) => r.pattern === "/old-service-page")).toBe(
+        true,
+      );
     });
 
     it("batch-imports multiple redirect rules via POST", async () => {
@@ -584,7 +710,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       const res = await handleV1Redirects(ctx, options);
       expect(res.status).toBe(201);
 
-      const json: any = await res.json();
+      const json = (await res.json()) as RedirectsCreateResponse;
       expect(json.success).toBe(true);
       expect(json.count).toBe(2);
       expect(json.rules[0].destination).toBe("/new-1");
@@ -608,7 +734,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       const res = await handleV1Redirects(ctx, options);
       expect(res.status).toBe(400);
-      const json: any = await res.json();
+      const json = (await res.json()) as ErrorResponse;
       expect(json.error).toContain(
         "Each redirect rule must define a source pattern",
       );
@@ -636,18 +762,18 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       const res = await handleV1404s(ctx, options);
       expect(res.status).toBe(200);
 
-      const json: any = await res.json();
+      const json = (await res.json()) as NotFoundResponse;
       expect(json.success).toBe(true);
       expect(json.total).toBeGreaterThanOrEqual(2);
       expect(Array.isArray(json.items)).toBe(true);
 
       const hit = json.items.find(
-        (item: any) => item.path === "/missing-pricing-table",
+        (item) => item.path === "/missing-pricing-table",
       );
       expect(hit).toBeDefined();
-      expect(hit.count).toBeGreaterThanOrEqual(2);
-      expect(hit.topReferrer).toContain("google.com");
-      expect(hit.lastSeen).toBeDefined();
+      expect(hit?.count).toBeGreaterThanOrEqual(2);
+      expect(hit?.topReferrer).toContain("google.com");
+      expect(hit?.lastSeen).toBeDefined();
     });
 
     it("respects limit parameter", async () => {
@@ -661,7 +787,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
 
       const res = await handleV1404s(ctx, options);
       expect(res.status).toBe(200);
-      const json: any = await res.json();
+      const json = (await res.json()) as NotFoundResponse;
       expect(json.items.length).toBe(1);
     });
   });
@@ -684,7 +810,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       };
       const res = await handleSeoAnswers(ctx, options);
       expect(res.status).toBe(200);
-      const json: any = await res.json();
+      const json = (await res.json()) as AnswersResponse;
       expect(json.success).toBe(true);
       expect(json.directAnswer).toContain("2 hours");
       expect(json.faqs.length).toBeGreaterThanOrEqual(1);
@@ -738,7 +864,7 @@ describe("Unified REST API v1 (docs/EMDASH_ADMIN_AND_API_INTEGRATION.md)", () =>
       };
       const res = await handleSeoAnswers(ctx, options);
       expect(res.status).toBe(200);
-      const json: any = await res.json();
+      const json = (await res.json()) as AnswersResponse;
       expect(json.directAnswer).toBeNull();
       expect(json.faqs.length).toBeGreaterThanOrEqual(1);
     });
@@ -790,7 +916,7 @@ describe("10. handleIndexNowFanout (POST /_emdash/api/seo/indexnow/fanout)", () 
     };
     const res = await handleIndexNowFanout(ctx, fanoutOptions);
     expect(res.status).toBe(200);
-    const json: any = await res.json();
+    const json = (await res.json()) as FanoutResponse;
     expect(json.success).toBe(true);
     expect(json.submitted).toBe(0);
     expect(json.total).toBe(1);

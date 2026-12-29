@@ -31,26 +31,30 @@ describe("Connected JSON-LD Schema Builder", () => {
     expect(graph["@context"]).toBe("https://schema.org");
     expect(Array.isArray(graph["@graph"])).toBe(true);
 
-    const nodes = graph["@graph"] as any[];
+    const nodes = graph["@graph"];
     const types = nodes.map((n) =>
       Array.isArray(n["@type"]) ? n["@type"].join(",") : n["@type"],
     );
 
-    expect(types.some((t) => t.includes("WebSite"))).toBe(true);
+    expect(types.some((t) => String(t).includes("WebSite"))).toBe(true);
     expect(
       types.some(
-        (t) => t.includes("LocalBusiness") || t.includes("Organization"),
+        (t) =>
+          String(t).includes("LocalBusiness") ||
+          String(t).includes("Organization"),
       ),
     ).toBe(true);
-    expect(types.some((t) => t.includes("WebPage"))).toBe(true);
-    expect(types.some((t) => t.includes("BreadcrumbList"))).toBe(true);
-    expect(types.some((t) => t.includes("FAQPage"))).toBe(true);
-    expect(types.some((t) => t.includes("ItemList"))).toBe(true);
+    expect(types.some((t) => String(t).includes("WebPage"))).toBe(true);
+    expect(types.some((t) => String(t).includes("BreadcrumbList"))).toBe(true);
+    expect(types.some((t) => String(t).includes("FAQPage"))).toBe(true);
+    expect(types.some((t) => String(t).includes("ItemList"))).toBe(true);
 
     // Verify business rating is preserved
-    const businessNode = nodes.find((n) => n["@id"].includes("#organization"));
-    expect(Number(businessNode.aggregateRating.ratingValue)).toBe(5.0);
-    expect(Number(businessNode.aggregateRating.reviewCount)).toBe(150);
+    const businessNode = nodes.find((n) =>
+      String(n["@id"]).includes("#organization"),
+    );
+    expect(Number(businessNode?.aggregateRating?.ratingValue)).toBe(5.0);
+    expect(Number(businessNode?.aggregateRating?.reviewCount)).toBe(150);
   });
 });
 
@@ -64,10 +68,10 @@ describe("LocalBusiness subtype inference", () => {
       description: "Home.",
       business: DEFAULT_LOCAL_BUSINESS,
     };
-    const orgOf = (g: any) =>
-      (g["@graph"] as any[]).find((n) => n["@id"].includes("#organization"))[
-        "@type"
-      ];
+    const orgOf = (g: Record<string, unknown>) =>
+      (g["@graph"] as Array<Record<string, unknown>>).find((n) =>
+        String(n["@id"]).includes("#organization"),
+      )?.["@type"];
     expect(
       orgOf(
         buildConnectedSchemaGraph({ ...base, title: "Luigi's Restaurant" }),
@@ -109,14 +113,14 @@ describe("Product commerce fields", () => {
         gtin: "123",
         brand: "Acme",
         price: 19.99,
-      } as any,
+      } as unknown as Parameters<typeof buildConnectedSchemaGraph>[0]["seo"],
     });
-    const product = (graph["@graph"] as any[]).find(
-      (n) => n["@type"] === "Product",
+    const product = graph["@graph"].find((n) => n["@type"] === "Product");
+    expect(product?.sku).toBe("W-1");
+    expect((product?.brand as { name?: string } | undefined)?.name).toBe(
+      "Acme",
     );
-    expect(product.sku).toBe("W-1");
-    expect(product.brand.name).toBe("Acme");
-    expect(product.offers.price).toBe("19.99");
+    expect(product?.offers?.price).toBe("19.99");
   });
 });
 
@@ -140,13 +144,17 @@ describe("Multi-location branches", () => {
         ],
       },
     });
-    const nodes = graph["@graph"] as any[];
-    const org = nodes.find((n) => n["@id"].includes("#organization"));
-    expect(org.department).toHaveLength(2);
+    const nodes = graph["@graph"];
+    const org = nodes.find((n) => String(n["@id"]).includes("#organization"));
+    expect(org?.department).toHaveLength(2);
     const branches = nodes.filter((n) =>
       String(n["@id"]).includes("#location-"),
     );
     expect(branches).toHaveLength(2);
-    expect(branches[0].parentOrganization["@id"]).toContain("#organization");
+    expect(
+      (branches[0]?.parentOrganization as { "@id"?: string } | undefined)?.[
+        "@id"
+      ],
+    ).toContain("#organization");
   });
 });

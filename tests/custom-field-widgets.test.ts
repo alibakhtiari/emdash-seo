@@ -35,9 +35,10 @@ describe("EmDash Custom Field Widgets for Live Content Drafting", () => {
 
   describe("2. DOM Extractor in SSR / Node Environment", () => {
     it("gracefully returns empty snapshot when document is undefined", () => {
-      const originalDoc = (globalThis as any).document;
+      const originalDoc = (globalThis as unknown as Record<string, unknown>)
+        .document;
       try {
-        delete (globalThis as any).document;
+        delete (globalThis as unknown as Record<string, unknown>).document;
         const snapshot = extractEditorDomSnapshot();
         expect(snapshot).toBeDefined();
         expect(snapshot.title).toBe("");
@@ -46,17 +47,22 @@ describe("EmDash Custom Field Widgets for Live Content Drafting", () => {
         expect(snapshot.headings).toEqual([]);
         expect(snapshot.images).toEqual([]);
       } finally {
-        if (originalDoc) (globalThis as any).document = originalDoc;
+        if (originalDoc)
+          (globalThis as unknown as Record<string, unknown>).document =
+            originalDoc;
       }
     });
 
     it("returns false when updateDomImageAlt runs without document", () => {
-      const originalDoc = (globalThis as any).document;
+      const originalDoc = (globalThis as unknown as Record<string, unknown>)
+        .document;
       try {
-        delete (globalThis as any).document;
+        delete (globalThis as unknown as Record<string, unknown>).document;
         expect(updateDomImageAlt("/test.webp", "Alt text")).toBe(false);
       } finally {
-        if (originalDoc) (globalThis as any).document = originalDoc;
+        if (originalDoc)
+          (globalThis as unknown as Record<string, unknown>).document =
+            originalDoc;
       }
     });
   });
@@ -68,7 +74,7 @@ describe("EmDash Custom Field Widgets for Live Content Drafting", () => {
       getAttribute: (k: string) => string;
       setAttribute: (k: string, v: string) => void;
     }>;
-    let mockEditorElement: any;
+    let mockEditorElement: Record<string, unknown>;
     let mockDispatchedEvents: string[];
 
     beforeEach(() => {
@@ -108,19 +114,19 @@ describe("EmDash Custom Field Widgets for Live Content Drafting", () => {
           }
           return [];
         },
-        dispatchEvent(e: any) {
+        dispatchEvent(e: { type: string }) {
           mockDispatchedEvents.push(e.type);
         },
       };
 
-      (globalThis as any).Event = class {
+      (globalThis as unknown as Record<string, unknown>).Event = class {
         type: string;
         constructor(type: string) {
           this.type = type;
         }
       };
 
-      (globalThis as any).document = {
+      (globalThis as unknown as Record<string, unknown>).document = {
         querySelector(selector: string) {
           if (selector.includes("#field-title")) {
             return {
@@ -145,8 +151,8 @@ describe("EmDash Custom Field Widgets for Live Content Drafting", () => {
     });
 
     afterEach(() => {
-      delete (globalThis as any).document;
-      delete (globalThis as any).Event;
+      delete (globalThis as unknown as Record<string, unknown>).document;
+      delete (globalThis as unknown as Record<string, unknown>).Event;
     });
 
     it("accurately captures title, excerpt, and content from active editor elements", () => {

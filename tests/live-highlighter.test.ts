@@ -200,7 +200,9 @@ describe("Live Sentence Highlighter & Readability Auditor", () => {
       expect(tokens).toHaveLength(3);
       expect(tokens[0]).toBe("We ");
       // Token 1 should be a React element with wavy cyan underline
-      const complexToken = tokens[1] as any;
+      const complexToken = tokens[1] as {
+        props: { children: string; style: { textDecoration: string } };
+      };
       expect(complexToken.props.children).toBe("utilize");
       expect(complexToken.props.style.textDecoration).toBe(
         "underline wavy #06b6d4",

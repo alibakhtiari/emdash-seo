@@ -63,12 +63,11 @@ describe("Author E-E-A-T, Schema-Per-Page & GEO/AEO Integration", () => {
       );
       expect(node.name).toBe("Dr. Emily Watson");
       expect(node.jobTitle).toBe("Senior Textile Conservator");
-      expect(node.worksFor["@type"]).toBe("Organization");
-      expect(node.worksFor.name).toBe("British Heritage Restoration Guild");
-      expect(node.image["@type"]).toBe("ImageObject");
-      expect(node.image.url).toBe(
-        "https://example.com/authors/emily-watson.jpg",
-      );
+      expect(node.worksFor?.["@type"]).toBe("Organization");
+      expect(node.worksFor?.name).toBe("British Heritage Restoration Guild");
+      const img = node.image as { "@type"?: string; url?: string } | undefined;
+      expect(img?.["@type"]).toBe("ImageObject");
+      expect(img?.url).toBe("https://example.com/authors/emily-watson.jpg");
       expect(node.sameAs).toContain("https://www.linkedin.com/in/emily-watson");
       expect(node.knowsAbout).toContain("Textile Conservation");
     });
@@ -78,7 +77,7 @@ describe("Author E-E-A-T, Schema-Per-Page & GEO/AEO Integration", () => {
       const node = buildAuthorNode(simpleAuthor, "https://example.com");
 
       expect(node["@type"]).toBe("Person");
-      expect(node.worksFor["@id"]).toBe("https://example.com/#organization");
+      expect(node.worksFor?.["@id"]).toBe("https://example.com/#organization");
     });
   });
 
@@ -94,10 +93,10 @@ describe("Author E-E-A-T, Schema-Per-Page & GEO/AEO Integration", () => {
       expect(node["@type"]).toBe("HowTo");
       expect(node["@id"]).toBe("https://example.com/guides/clean-rugs#howto");
       expect(node.name).toBe("How to Wash Rugs");
-      expect(node.step.length).toBe(2);
-      expect(node.step[0]["@type"]).toBe("HowToStep");
-      expect(node.step[0].position).toBe(1);
-      expect(node.step[0].name).toBe("Dry soil removal");
+      expect(node.step?.length).toBe(2);
+      expect(node.step?.[0]?.["@type"]).toBe("HowToStep");
+      expect(node.step?.[0]?.position).toBe(1);
+      expect(node.step?.[0]?.name).toBe("Dry soil removal");
     });
   });
 
@@ -149,27 +148,27 @@ describe("Author E-E-A-T, Schema-Per-Page & GEO/AEO Integration", () => {
         },
       });
 
-      const nodes = graphResult["@graph"] as any[];
+      const nodes = graphResult["@graph"];
 
       // 1. Author Person Node in graph
       const authorNode = nodes.find(
         (n) => n["@type"] === "Person" && n.name === "Dr. Emily Watson",
       );
       expect(authorNode).toBeDefined();
-      expect(authorNode.jobTitle).toBe("Senior Textile Conservator");
+      expect(authorNode?.jobTitle).toBe("Senior Textile Conservator");
 
       // 2. Reviewer Person Node in graph
       const reviewerNode = nodes.find(
         (n) => n["@type"] === "Person" && n.name === "Marcus Vance",
       );
       expect(reviewerNode).toBeDefined();
-      expect(reviewerNode.jobTitle).toBe("Master Rug Appraiser & Auditor");
+      expect(reviewerNode?.jobTitle).toBe("Master Rug Appraiser & Auditor");
 
       // 3. WebPage Node contains Speakable Specification
       const webPageNode = nodes.find((n) => n["@type"] === "WebPage");
       expect(webPageNode).toBeDefined();
-      expect(webPageNode.speakable["@type"]).toBe("SpeakableSpecification");
-      expect(webPageNode.speakable.cssSelector).toEqual([
+      expect(webPageNode?.speakable?.["@type"]).toBe("SpeakableSpecification");
+      expect(webPageNode?.speakable?.cssSelector).toEqual([
         "#field-excerpt",
         ".post-lead",
         ".aeo-summary",
@@ -178,18 +177,18 @@ describe("Author E-E-A-T, Schema-Per-Page & GEO/AEO Integration", () => {
       // 4. TechArticle entity is connected to author, reviewer, and webpage
       const articleNode = nodes.find((n) => n["@type"] === "TechArticle");
       expect(articleNode).toBeDefined();
-      expect(articleNode.isPartOf["@id"]).toBe(
+      expect(articleNode?.isPartOf?.["@id"]).toBe(
         "https://example.com/blog/persian-rug-guide#webpage",
       );
-      expect(articleNode.author["@id"]).toBe(authorNode["@id"]);
-      expect(articleNode.author.name).toBe("Dr. Emily Watson");
-      expect(articleNode.reviewedBy["@id"]).toBe(reviewerNode["@id"]);
-      expect(articleNode.reviewedBy.name).toBe("Marcus Vance");
+      expect(articleNode?.author?.["@id"]).toBe(authorNode?.["@id"]);
+      expect(articleNode?.author?.name).toBe("Dr. Emily Watson");
+      expect(articleNode?.reviewedBy?.["@id"]).toBe(reviewerNode?.["@id"]);
+      expect(articleNode?.reviewedBy?.name).toBe("Marcus Vance");
 
       // 5. HowTo Node in graph
       const howToNode = nodes.find((n) => n["@type"] === "HowTo");
       expect(howToNode).toBeDefined();
-      expect(howToNode.step.length).toBe(2);
+      expect(howToNode?.step?.length).toBe(2);
     });
   });
 
@@ -236,24 +235,24 @@ Use a soft natural sponge with diluted wool wash.
 
       // Auto-resolved author from entry
       expect(processed.data.seo.author).toBeDefined();
-      expect(processed.data.seo.author.name).toBe("Sarah Jenkins");
+      expect(processed.data.seo.author?.name).toBe("Sarah Jenkins");
 
       // Auto-inferred schema type
       expect(processed.data.seo.schemaType).toBe("BlogPosting");
 
       // Auto-extracted FAQs
-      expect(processed.data.seo.faqs.length).toBeGreaterThanOrEqual(1);
-      expect(processed.data.seo.faqs[0].question).toContain(
+      expect(processed.data.seo.faqs?.length).toBeGreaterThanOrEqual(1);
+      expect(processed.data.seo.faqs?.[0]?.question).toContain(
         "What water temperature is best?",
       );
 
       // Auto-extracted HowTo steps
-      expect(processed.data.seo.howToSteps.length).toBe(2);
-      expect(processed.data.seo.howToSteps[0].name).toBe("Pre-dusting");
+      expect(processed.data.seo.howToSteps?.length).toBe(2);
+      expect(processed.data.seo.howToSteps?.[0]?.name).toBe("Pre-dusting");
 
       // Auto-computed GEO & AEO metrics
       expect(processed.data.seo.geoOptimization).toBeDefined();
-      expect(processed.data.seo.geoOptimization.score).toBeGreaterThan(0);
+      expect(processed.data.seo.geoOptimization?.score).toBeGreaterThan(0);
       expect(processed.data.seo.aeoOptimization).toBeDefined();
 
       // Pre-computed edge cache ready

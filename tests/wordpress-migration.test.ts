@@ -173,7 +173,9 @@ describe("Rank Math titles-options import", () => {
     expect(descriptionTemplates.post).toBe("%excerpt%");
     expect(titleTemplates.search).toBeUndefined();
     expect(titleTemplates.dateArchive).toContain("Archives");
-    expect(parseRankMathTitlesOptions(null as any)).toEqual({
+    expect(
+      parseRankMathTitlesOptions(null as unknown as Record<string, unknown>),
+    ).toEqual({
       titleTemplates: {},
       descriptionTemplates: {},
     });

@@ -116,8 +116,10 @@ describe("Quality Improvements & Edge Reliability", () => {
           prepare: (sql: string) => ({
             sql,
           }),
-          batch: async (stmts: Array<{ sql: string }>) => {
-            executedQueries.push(...stmts.map((s) => s.sql));
+          batch: async (stmts: unknown[]) => {
+            executedQueries.push(
+              ...(stmts as Array<{ sql: string }>).map((s) => s.sql),
+            );
             return [];
           },
         },
@@ -147,6 +149,8 @@ describe("Quality Improvements & Edge Reliability", () => {
       const deletedKeys: string[] = [];
       const mockCtx = {
         kv: {
+          get: async () => null,
+          set: async () => undefined,
           list: async () => ({
             keys: [
               { name: "settings:siteRepresents" },
