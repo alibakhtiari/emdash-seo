@@ -17,6 +17,10 @@ import {
 } from "../packages/emdash-seo/src/routes/editor-extensions.js";
 import { handleSearchTelemetry } from "../packages/emdash-seo/src/routes/api-v1/telemetry.js";
 import { analyzeContent } from "../packages/emdash-seo/src/engine/content-analyzer.js";
+import { buildAlternateLinks } from "../packages/emdash-seo/src/engine/hreflang.js";
+import { buildSocialContributions } from "../packages/emdash-seo/src/engine/metadata-social.js";
+import { handleDynamicOgCardSvg } from "../packages/emdash-seo/src/routes/agentic-discovery.js";
+import { handleMarkdownRepresentation } from "../packages/emdash-seo/src/routes/agentic-endpoints.js";
 
 const TEST_ORIGIN = DEFAULT_OPTIONS.siteUrl.replace(/\/+$/, "");
 
@@ -268,5 +272,58 @@ describe("EmDash 1.8.0 Edge & SEO new features", () => {
     expect(report.metrics.h2Count).toBe(1);
     expect(report.metrics.internalLinkCount).toBe(1);
     expect(report.metrics.externalLinkCount).toBe(1);
+  });
+
+  it("hardens SVG OG cards with sandbox CSP, validates hreflang/social URLs, and honors native entry.seo.noIndex", async () => {
+    const svgRes = handleDynamicOgCardSvg(
+      {
+        request: new Request(
+          `${TEST_ORIGIN}/_emdash/api/seo/v1/og-card.svg?title=Hello`,
+        ),
+      },
+      DEFAULT_OPTIONS,
+    );
+    expect(svgRes.headers.get("Content-Security-Policy")).toContain("sandbox");
+    expect(svgRes.headers.get("X-Content-Type-Options")).toBe("nosniff");
+
+    const alts = buildAlternateLinks([
+      { locale: "en", url: `${TEST_ORIGIN}/en/` },
+      { locale: "fr", url: "javascript:alert(1)" },
+    ]);
+    expect(alts.some((a) => a.href.startsWith("javascript:"))).toBe(false);
+    expect(alts.some((a) => a.hreflang === "en")).toBe(true);
+
+    const social = buildSocialContributions({
+      siteName: "Test",
+      locale: "en_US",
+      is404: false,
+      fullTitle: "Title",
+      ogTitle: "Title",
+      description: "Desc",
+      canonical: `${TEST_ORIGIN}/`,
+      resolvedImage: "javascript:alert(1)",
+      keywords: [],
+      options: DEFAULT_OPTIONS,
+    });
+    expect(
+      social.some((c) => "property" in c && c.property === "og:image"),
+    ).toBe(false);
+
+    const mdRes = await handleMarkdownRepresentation(
+      {
+        params: { collection: "posts", id: "p1" },
+        content: {
+          get: async () => ({
+            id: "p1",
+            slug: "hidden",
+            status: "published",
+            seo: { noIndex: true },
+            data: { title: "Hidden" },
+          }),
+        },
+      },
+      DEFAULT_OPTIONS,
+    );
+    expect(mdRes.status).toBe(404);
   });
 });
