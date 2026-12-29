@@ -1,5 +1,11 @@
 import { describe, it, expect } from "bun:test";
-import { createPlugin } from "../packages/emdash-seo/src/index.js";
+import {
+  createPlugin,
+  validateSchemaGraph,
+  evaluateKeywordDistribution,
+  renderSitemapIndex,
+  renderRobotsAsync,
+} from "../packages/emdash-seo/src/index.js";
 import { DEFAULT_OPTIONS } from "../packages/emdash-seo/src/config.js";
 import {
   measureSerpTitlePx,
@@ -247,5 +253,39 @@ describe("Rank Math PRO / Yoast Premium & 2026 GEO/AEO features", () => {
       },
     });
     expect(graph["@graph"].some((n) => n["@type"] === "Course")).toBe(true);
+  });
+
+  it("validates JSON-LD @graph rich-result requirements and multi-keyword distribution/stuffing", () => {
+    const plugin = createPlugin();
+    expect(plugin.mcp.tools.validate_schema).toBeDefined();
+    expect(plugin.routes["v1/schema-validate"]).toBeDefined();
+    expect(typeof renderSitemapIndex).toBe("function");
+    expect(typeof renderRobotsAsync).toBe("function");
+
+    const invalid = validateSchemaGraph({
+      "@graph": [
+        {
+          "@type": "Article",
+          "@id": `${ORIGIN}/#article`,
+          isPartOf: { "@id": `${ORIGIN}/#missing` },
+        },
+      ],
+    });
+    expect(invalid.valid).toBe(false);
+    expect(invalid.errors).toBeGreaterThanOrEqual(2);
+    expect(invalid.issues.some((i) => i.field === "isPartOf")).toBe(true);
+
+    const stuffed = evaluateKeywordDistribution({
+      title: "Edge SEO Guide",
+      slug: "edge-seo-guide",
+      content:
+        "## Edge SEO\nedge seo edge seo edge seo edge seo edge seo edge seo edge seo edge seo.",
+      focusKeywords: ["edge seo", "cloudflare workers"],
+    });
+    expect(stuffed.keywords[0].status).toBe("stuffed");
+    expect(stuffed.keywords[1].status).toBe("missing");
+    expect(stuffed.recommendations.some((r) => r.includes("stuffing"))).toBe(
+      true,
+    );
   });
 });
