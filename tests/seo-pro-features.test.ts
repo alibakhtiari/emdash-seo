@@ -17,6 +17,12 @@ import { buildSeoHttpHeaders } from "../packages/emdash-seo/src/engine/http-seo-
 import { auditGeoCitationReadiness } from "../packages/emdash-seo/src/engine/geo-citation-readiness.js";
 import { buildContentRefreshPlan } from "../packages/emdash-seo/src/engine/refresh-planner.js";
 import { handleMarkdownRepresentation } from "../packages/emdash-seo/src/routes/agentic-endpoints.js";
+import {
+  filenameToAlt,
+  auditImageSeoAndCwv,
+} from "../packages/emdash-seo/src/engine/image-seo.js";
+import { auditCrawlBudget } from "../packages/emdash-seo/src/engine/crawl-budget-auditor.js";
+import { buildConnectedSchemaGraph } from "../packages/emdash-seo/src/engine/schema-builder.js";
 
 const ORIGIN = DEFAULT_OPTIONS.siteUrl.replace(/\/+$/, "");
 
@@ -189,5 +195,57 @@ describe("Rank Math PRO / Yoast Premium & 2026 GEO/AEO features", () => {
     expect(plan.p0Count).toBeGreaterThanOrEqual(1);
     expect(plan.items[0].priority).toBe("P0");
     expect(plan.items[0].page).toBe("/posts/edge-seo");
+  });
+
+  it("generates clean filename alt text and audits Image SEO + CWV (LCP/CLS)", () => {
+    expect(filenameToAlt("/media/edge-seo-diagram-8f3a9c12.webp")).toBe(
+      "Edge Seo Diagram",
+    );
+    expect(filenameToAlt("/media/IMG_4421.jpg", "EmDash Guide", "edge seo")).toBe(
+      "EmDash Guide - edge seo",
+    );
+
+    const report = auditImageSeoAndCwv(
+      '<img src="/hero.webp" loading="lazy" /><img src="/chart.png" alt="Chart" width="800" height="400" loading="lazy" decoding="async" />',
+      { title: "Edge SEO", focusKeyword: "cloudflare" },
+    );
+    expect(report.totalImages).toBe(2);
+    expect(report.issues.some((i) => i.code === "missing_alt")).toBe(true);
+    expect(report.issues.some((i) => i.code === "missing_dimensions")).toBe(true);
+    expect(report.issues.some((i) => i.code === "hero_lazy_lcp")).toBe(true);
+  });
+
+  it("audits crawl budget traps and wires Course/Event/VideoObject/Review into connected @graph", () => {
+    const plugin = createPlugin();
+    expect(plugin.mcp.tools.audit_crawl_budget).toBeDefined();
+    expect(plugin.routes["v1/crawl-audit"]).toBeDefined();
+
+    const crawl = auditCrawlBudget({
+      rules: [
+        { id: "1", pattern: "/a", destination: "/b", statusCode: 301, comparison: "exact", status: "active" },
+        { id: "2", pattern: "/b", destination: "/c", statusCode: 301, comparison: "exact", status: "active" },
+      ],
+      options: { ...DEFAULT_OPTIONS, aiCrawlerPolicy: "block-all", enableLlmsTxt: true },
+      sitemapUrls: [`${ORIGIN}/secret/`],
+      noIndexUrls: [`${ORIGIN}/secret/`],
+    });
+    expect(crawl.issues.some((i) => i.code === "redirect_chain")).toBe(true);
+    expect(crawl.issues.some((i) => i.code === "ai_policy_conflict")).toBe(true);
+    expect(crawl.issues.some((i) => i.code === "sitemap_noindex_leak")).toBe(true);
+
+    const graph = buildConnectedSchemaGraph({
+      siteUrl: ORIGIN,
+      siteName: "WebABC",
+      canonicalUrl: `${ORIGIN}/courses/edge-seo/`,
+      title: "Edge SEO Course",
+      description: "Master edge SEO",
+      seo: {
+        focusKeywords: ["edge seo"],
+        noIndex: false,
+        noFollow: false,
+        schemaType: "Course",
+      },
+    });
+    expect(graph["@graph"].some((n) => n["@type"] === "Course")).toBe(true);
   });
 });
