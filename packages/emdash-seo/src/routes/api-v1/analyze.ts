@@ -1,4 +1,4 @@
-import type { SeoPluginOptions } from "../../types.js";
+import type { SeoPluginContext, SeoPluginOptions } from "../../types.js";
 import { analyzeContent } from "../../engine/content-analyzer.js";
 import type { StatelessAnalyzeResponse, TechnicalChecks } from "./types.js";
 import {
@@ -10,21 +10,31 @@ import {
 } from "./helpers.js";
 
 export async function handleStatelessAnalyze(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   const body = await parseRequestBody(ctx);
+  const asText = (value: unknown): string =>
+    value === undefined || value === null ? "" : String(value);
+  const asOptionalText = (value: unknown): string | undefined =>
+    typeof value === "string" && value ? value : undefined;
+  const asPersonName = (value: unknown): string | undefined => {
+    if (typeof value === "string") return value;
+    if (value && typeof value === "object" && "name" in value) {
+      const name = (value as { name?: unknown }).name;
+      return typeof name === "string" ? name : undefined;
+    }
+    return undefined;
+  };
 
-  const title = (body.title || "").trim();
-  const slug = (body.slug || "").trim();
-  const contentHtml = (body.contentHtml || body.content || "").trim();
-  const metaDescription = (
-    body.metaDescription ||
-    body.description ||
-    ""
+  const title = asText(body.title).trim();
+  const slug = asText(body.slug).trim();
+  const contentHtml = asText(body.contentHtml || body.content).trim();
+  const metaDescription = asText(
+    body.metaDescription || body.description,
   ).trim();
   const focusKeywords: string[] = Array.isArray(body.focusKeywords)
-    ? body.focusKeywords.map((k: any) => String(k))
+    ? body.focusKeywords.map((k: unknown) => String(k))
     : body.focusKeywords
       ? [String(body.focusKeywords)]
       : [];
@@ -79,19 +89,20 @@ export async function handleStatelessAnalyze(
     authorName:
       typeof body.authorName === "string"
         ? body.authorName
-        : typeof body.author === "string"
-          ? body.author
-          : body.author?.name,
+        : asPersonName(body.author),
     reviewerName:
       typeof body.reviewerName === "string"
         ? body.reviewerName
-        : typeof body.reviewedBy === "string"
-          ? body.reviewedBy
-          : body.reviewedBy?.name,
+        : asPersonName(body.reviewedBy),
     speakableSelectors: Array.isArray(body.speakableSelectors)
-      ? body.speakableSelectors
+      ? body.speakableSelectors.filter(
+          (s): s is string => typeof s === "string",
+        )
       : undefined,
-    dateModified: body.dateModified || body.updatedAt || body.modifiedTime,
+    dateModified:
+      asOptionalText(body.dateModified) ||
+      asOptionalText(body.updatedAt) ||
+      asOptionalText(body.modifiedTime),
   });
 
   const totalTopicEntities = entitiesDetected.length + entityGaps.length;

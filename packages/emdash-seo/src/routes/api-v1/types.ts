@@ -30,7 +30,7 @@ export interface StatelessAnalyzeResponse {
   entityGaps: EntityGap[];
   readability: ReadabilityMetrics;
   technicalChecks: TechnicalChecks;
-  metrics?: any;
+  metrics?: Record<string, unknown>;
   recommendations?: string[];
 }
 

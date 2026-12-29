@@ -48,18 +48,38 @@ function samePath(
   return normalizeForMatch(a, opts) === normalizeForMatch(b, opts);
 }
 
+const REDOS_NESTED_QUANTIFIER_RE = /\([^)]*[+*]\)[+*{]/;
+const REGEX_CACHE_LIMIT = 200;
+const compiledRegexCache = new Map<string, RegExp | null>();
+
+function getCompiledRegex(pattern: string): RegExp | null {
+  if (compiledRegexCache.has(pattern)) {
+    return compiledRegexCache.get(pattern) ?? null;
+  }
+  let compiled: RegExp | null = null;
+  if (pattern.length <= 256 && !REDOS_NESTED_QUANTIFIER_RE.test(pattern)) {
+    try {
+      compiled = new RegExp(pattern);
+    } catch {
+      compiled = null;
+    }
+  }
+  if (compiledRegexCache.size >= REGEX_CACHE_LIMIT) {
+    const oldest = compiledRegexCache.keys().next().value;
+    if (oldest !== undefined) compiledRegexCache.delete(oldest);
+  }
+  compiledRegexCache.set(pattern, compiled);
+  return compiled;
+}
+
 function applyRegex(
   pattern: string,
   destination: string,
   pathname: string,
 ): string | null {
-  try {
-    const regex = new RegExp(pattern);
-    if (!regex.test(pathname)) return null;
-    return pathname.replace(regex, destination);
-  } catch {
-    return null;
-  }
+  const regex = getCompiledRegex(pattern);
+  if (!regex || !regex.test(pathname)) return null;
+  return pathname.replace(regex, destination);
 }
 
 export function matchRedirect(
@@ -80,8 +100,9 @@ export function matchRedirect(
     const destination = rule.destination || rule.to || "";
     const comparison = rule.comparison || rule.matchType || "exact";
     const statusCode = rule.statusCode || 301;
+    const isTerminalStatus = statusCode === 410 || statusCode === 451;
 
-    if (!pattern || !destination) continue;
+    if (!pattern || (!destination && !isTerminalStatus)) continue;
 
     let target: string | null = null;
 
@@ -93,25 +114,39 @@ export function matchRedirect(
       const cleanPrefix = pattern.endsWith("/*")
         ? pattern.slice(0, -2)
         : pattern;
-      const rawHaystack = opts.ignoreQuery ? stripQuery(pathname) : pathname;
+      const rawHaystack = resolved.ignoreQuery
+        ? stripQuery(pathname)
+        : pathname;
       const check = resolved.caseInsensitive
         ? rawHaystack.toLowerCase()
         : rawHaystack;
       const checkNeedle = resolved.caseInsensitive
         ? cleanPrefix.toLowerCase()
         : cleanPrefix;
-      if (check.startsWith(checkNeedle)) {
+      const nextChar = check.charAt(checkNeedle.length);
+      const boundaryOk =
+        checkNeedle.endsWith("/") ||
+        nextChar === "" ||
+        nextChar === "/" ||
+        nextChar === "?";
+      if (check.startsWith(checkNeedle) && boundaryOk) {
         const remaining = rawHaystack.slice(cleanPrefix.length);
         target = destination.endsWith("/")
           ? `${destination}${remaining.replace(/^\//, "")}`
           : `${destination}${remaining}`;
       }
     } else if (comparison === "regex") {
-      const rawHaystack = opts.ignoreQuery ? stripQuery(pathname) : pathname;
+      const rawHaystack = resolved.ignoreQuery
+        ? stripQuery(pathname)
+        : pathname;
       target = applyRegex(pattern, destination, rawHaystack);
     }
 
     if (target === null) continue;
+    if (isTerminalStatus) {
+      recordRedirectHit(rule);
+      return { destination: target, statusCode, to: target };
+    }
 
     // Self-loop guard: rule points back at the request path.
     if (samePath(target, pathname, resolved)) continue;

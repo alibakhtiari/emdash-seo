@@ -2,8 +2,12 @@ import type { AnalysisReport, ContentCheck } from "../types.js";
 import {
   calculateEntityCoverage,
   calculateFleschReadingEase,
-  TOPIC_ENTITY_CLUSTERS,
 } from "./semantic-analyzer.js";
+import {
+  computeSeverityScore,
+  resolveExpectedEntities,
+  extractContentStructure,
+} from "./content-analyzer-scoring.js";
 import { auditReadability } from "./readability-auditor.js";
 import { auditImageAlts } from "./alt-auditor.js";
 import { extendedContentChecks } from "./extended-checks.js";
@@ -37,7 +41,10 @@ export function analyzeContent(options: ContentAnalyzeOptions): AnalysisReport {
     minWordCount = 600,
   } = options;
 
-  const content = rawContent || (options as any).contentHtml || "";
+  const content =
+    rawContent ||
+    (options as ContentAnalyzeOptions & { contentHtml?: string }).contentHtml ||
+    "";
   const metaDescription = rawMetaDesc || options.description || "";
   const checks: ContentCheck[] = [];
   const primaryKw = (focusKeywords[0] || "").trim().toLowerCase();
@@ -51,50 +58,16 @@ export function analyzeContent(options: ContentAnalyzeOptions): AnalysisReport {
   const words = cleanText.split(/\s+/).filter(Boolean);
   const wordCount = words.length;
 
-  // Heading counts
-  const h1Matches = content.match(/<h1[^>]*>([\s\S]*?)<\/h1>/gi) || [];
-  const h2Matches = content.match(/<h2[^>]*>([\s\S]*?)<\/h2>/gi) || [];
-  const h3Matches = content.match(/<h3[^>]*>([\s\S]*?)<\/h3>/gi) || [];
-
-  // Image counts
-  const imgMatches = content.match(/<img[^>]*>/gi) || [];
-  const imgWithoutAlt = imgMatches.filter(
-    (img: string) => !img.includes("alt=") || /alt=["']\s*["']/i.test(img),
-  ).length;
-
-  // Links
-  const linkMatches =
-    content.match(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>/gi) || [];
-  let internalLinks = 0;
-  let externalLinks = 0;
-  const externalDomains = new Set<string>();
-  const siteHostname = options.siteUrl ? new URL(options.siteUrl).hostname : "";
-
-  for (const link of linkMatches) {
-    const hrefMatch = link.match(/href=["']([^"']+)["']/i);
-    const href = hrefMatch ? hrefMatch[1] : "";
-    if (
-      !href ||
-      href.startsWith("#") ||
-      href.startsWith("mailto:") ||
-      href.startsWith("tel:")
-    ) {
-      continue;
-    }
-    if (href.startsWith("/") || !href.includes("://")) {
-      internalLinks++;
-    } else if (siteHostname && href.includes(siteHostname)) {
-      internalLinks++;
-    } else {
-      externalLinks++;
-      try {
-        const host = new URL(href).hostname.toLowerCase();
-        if (host && externalDomains.size < 20) externalDomains.add(host);
-      } catch {
-        // Ignore unparsable outbound URLs
-      }
-    }
-  }
+  const {
+    h1Matches,
+    h2Matches,
+    h3Matches,
+    imgMatches,
+    imgWithoutAlt,
+    internalLinks,
+    externalLinks,
+    externalDomains,
+  } = extractContentStructure(content, options.siteUrl);
 
   // If no focus keyword set
   if (!primaryKw) {
@@ -438,72 +411,22 @@ export function analyzeContent(options: ContentAnalyzeOptions): AnalysisReport {
     }),
   );
 
-  // Severity-weighted overall score (error=3, warning=2, info=1)
-  const SEVERITY_WEIGHTS: Record<ContentCheck["severity"], number> = {
-    error: 3,
-    warning: 2,
-    info: 1,
-  };
-  const totalWeight = checks.reduce(
-    (acc, c) => acc + SEVERITY_WEIGHTS[c.severity],
-    0,
-  );
-  const passedWeight = checks
-    .filter((c) => c.passed)
-    .reduce((acc, c) => acc + SEVERITY_WEIGHTS[c.severity], 0);
-  const rawScore =
-    totalWeight > 0 ? Math.round((passedWeight / totalWeight) * 100) : 0;
+  const { score: rawScore, grade } = computeSeverityScore(checks);
 
-  let grade: AnalysisReport["grade"] = "Needs Improvement";
-  if (rawScore >= 80) grade = "Good";
-  else if (rawScore >= 60) grade = "OK";
-
-  const keywordInTitle =
-    checks.find((c) => c.id === "kw_in_title")?.passed ?? false;
-  const keywordInSlug =
-    checks.find((c) => c.id === "kw_in_slug")?.passed ?? false;
-  const keywordInDescription =
-    checks.find((c) => c.id === "kw_in_desc")?.passed ?? false;
-  const keywordInFirstParagraph =
-    checks.find((c) => c.id === "kw_in_intro")?.passed ?? false;
-  const keywordInSubheadings =
-    checks.find((c) => c.id === "kw_in_headings")?.passed ?? false;
-  const hasImagesWithAlt =
-    checks.find((c) => c.id === "img_alt")?.passed ?? false;
-  // Semantic analysis: explicit expectedEntities win, else neutral
-  // config-driven clusters (options.topicClusters) with generic fallback.
-  let expectedEntities = options.expectedEntities;
-  if (!expectedEntities || expectedEntities.length === 0) {
-    const clusters = options.topicClusters ?? TOPIC_ENTITY_CLUSTERS;
-    const combinedContext =
-      `${title} ${primaryKw} ${focusKeywords.join(" ")}`.toLowerCase();
-    if (
-      combinedContext.includes("clean") ||
-      combinedContext.includes("carpet")
-    ) {
-      expectedEntities = clusters.cleaning ?? clusters.general;
-    } else if (
-      combinedContext.includes("code") ||
-      combinedContext.includes("api") ||
-      combinedContext.includes("performance") ||
-      combinedContext.includes("architecture") ||
-      combinedContext.includes("technical")
-    ) {
-      expectedEntities = clusters.technical;
-    } else if (
-      combinedContext.includes("service") ||
-      combinedContext.includes("repair") ||
-      combinedContext.includes("plumber") ||
-      combinedContext.includes("electrician") ||
-      combinedContext.includes("business")
-    ) {
-      expectedEntities = clusters.local_business;
-    } else if (clusters.general) {
-      expectedEntities = clusters.general;
-    } else {
-      expectedEntities = focusKeywords.filter((k) => Boolean(k?.trim()));
-    }
-  }
+  const has = (id: string) => checks.find((c) => c.id === id)?.passed ?? false;
+  const keywordInTitle = has("kw_in_title");
+  const keywordInSlug = has("kw_in_slug");
+  const keywordInDescription = has("kw_in_desc");
+  const keywordInFirstParagraph = has("kw_in_intro");
+  const keywordInSubheadings = has("kw_in_headings");
+  const hasImagesWithAlt = has("img_alt");
+  const expectedEntities = resolveExpectedEntities({
+    explicit: options.expectedEntities,
+    topicClusters: options.topicClusters,
+    title,
+    primaryKw,
+    focusKeywords,
+  });
 
   const coverage = calculateEntityCoverage(content, expectedEntities);
   const readability = calculateFleschReadingEase(content);

@@ -1,4 +1,9 @@
-import type { SeoPluginOptions } from "../types.js";
+import type {
+  ProcessedSeoContent,
+  SeoContentEntry,
+  SeoHookEvent,
+  SeoPluginOptions,
+} from "../types.js";
 import { resolveSeoVariables } from "../config.js";
 import {
   detectRankMathToc,
@@ -16,12 +21,6 @@ import {
   computeContentHash,
 } from "../engine/head-compiler.js";
 import {
-  handleIndexNowPublished,
-  handleIndexNowTransition,
-  handleIndexNowDelete,
-} from "../engine/indexnow.js";
-import { purgeProtocolCache } from "../engine/protocol-cache.js";
-import {
   extractAutoFaqs,
   extractAutoHowTo,
   auditGeoAeo,
@@ -36,18 +35,41 @@ import { inferSchemaType } from "../engine/schema-nodes.js";
 import { auditBlogDeliveryContract } from "../engine/blog-skill-engine.js";
 import { computeCompositeSeoGeoScore } from "../engine/seo-geo-skill.js";
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
  * Intercepts content before saving to SQLite/D1.
- * Auto-syncs custom collection fields, migrates 5 WordPress SEO plugins (Rank Math, Yoast,
- * AIOSEO, SEOPress, The SEO Framework), extracts entities/citations, runs embedded Blog & GEO
- * skills, and compiles pre-computed edge caches for sub-millisecond delivery.
+ * Accepts both EmDash 1.8.0 flat field values and legacy `{ data }` records.
  */
 export async function handleContentBeforeSave(
-  event: any,
+  event: SeoHookEvent,
   options: SeoPluginOptions,
-) {
-  const content = event.content;
-  if (!content || !content.data) return content;
+): Promise<ProcessedSeoContent | Record<string, unknown> | null> {
+  const content = event?.content;
+  if (!content) return null;
+  if (!isRecord(content.data)) {
+    const flat = content as unknown as Record<string, unknown>;
+    const pseudo = {
+      ...flat,
+      slug:
+        typeof flat.slug === "string"
+          ? flat.slug
+          : (event.slug as string | undefined),
+      data: flat,
+    } as unknown as SeoContentEntry;
+    const processed = await processContentLegacy(pseudo, options);
+    return processed.data ?? flat;
+  }
+  return processContentLegacy(content, options);
+}
+
+async function processContentLegacy(
+  content: SeoContentEntry,
+  options: SeoPluginOptions,
+): Promise<ProcessedSeoContent> {
+  if (!content.data) return content as ProcessedSeoContent;
 
   content.data.seo = content.data.seo || {
     focusKeywords: [],
@@ -104,7 +126,7 @@ export async function handleContentBeforeSave(
         "twitterDescription",
         "twitterImage",
       ] as const) {
-        if (!s[f] && p[f]) (s as any)[f] = p[f];
+        if (!s[f] && p[f]) (s as unknown as Record<string, unknown>)[f] = p[f];
       }
       if (
         (!s.focusKeywords || s.focusKeywords.length === 0) &&
@@ -112,10 +134,19 @@ export async function handleContentBeforeSave(
       ) {
         s.focusKeywords = p.focusKeywords;
       }
-      s.noIndex = s.noIndex || (p as any).noIndex || false;
-      s.noFollow = s.noFollow || (p as any).noFollow || false;
-      if (!s.noArchive && (p as any).noArchive) s.noArchive = true;
-      if (!s.cornerstone && (p as any).cornerstone) s.cornerstone = true;
+      s.noIndex = Boolean(
+        s.noIndex || (p as unknown as Record<string, unknown>).noIndex,
+      );
+      s.noFollow = Boolean(
+        s.noFollow || (p as unknown as Record<string, unknown>).noFollow,
+      );
+      if (!s.noArchive && (p as unknown as Record<string, unknown>).noArchive)
+        s.noArchive = true;
+      if (
+        !s.cornerstone &&
+        (p as unknown as Record<string, unknown>).cornerstone
+      )
+        s.cornerstone = true;
     }
   }
 
@@ -161,9 +192,10 @@ export async function handleContentBeforeSave(
       v !== undefined &&
       v !== null &&
       v !== "" &&
-      (content.data.seo as any)[key] === undefined
+      (content.data.seo as unknown as Record<string, unknown>)[key] ===
+        undefined
     ) {
-      (content.data.seo as any)[key] = v;
+      (content.data.seo as unknown as Record<string, unknown>)[key] = v;
     }
   }
   if (content.data.cornerstone !== undefined) {
@@ -186,6 +218,7 @@ export async function handleContentBeforeSave(
       content.data.seo.author = {
         ...(options.defaultAuthor || {}),
         ...rawAuthor,
+        name: rawAuthor.name,
       };
     } else if (options.defaultAuthor) {
       content.data.seo.author = { ...options.defaultAuthor };
@@ -201,7 +234,7 @@ export async function handleContentBeforeSave(
       rawReviewer !== null &&
       rawReviewer.name
     ) {
-      content.data.seo.reviewedBy = { ...rawReviewer };
+      content.data.seo.reviewedBy = { ...rawReviewer, name: rawReviewer.name };
     }
   }
 
@@ -209,7 +242,7 @@ export async function handleContentBeforeSave(
   content.data.seo.schemaType = inferSchemaType(
     entryPath,
     content.data.seo.schemaType || content.data.schema_type,
-  ) as any;
+  ) as typeof content.data.seo.schemaType;
 
   if (
     !content.data.seo.speakableSelectors ||
@@ -222,14 +255,24 @@ export async function handleContentBeforeSave(
     ];
   }
 
-  if (content.data.seo && content.data.seo.metaTitle) {
+  const varCtx = {
+    title: content.data.title,
+    excerpt: content.data.excerpt,
+    date: content.createdAt,
+    category: content.data.category,
+    focusKeyword: content.data.seo.focusKeywords?.[0],
+  };
+  if (content.data.seo?.metaTitle) {
     content.data.seo.metaTitle = resolveSeoVariables(
       content.data.seo.metaTitle,
-      {
-        title: content.data.title,
-        excerpt: content.data.excerpt,
-        date: content.createdAt,
-      },
+      varCtx,
+      options,
+    );
+  }
+  if (content.data.seo?.metaDescription?.includes("%")) {
+    content.data.seo.metaDescription = resolveSeoVariables(
+      content.data.seo.metaDescription,
+      varCtx,
       options,
     );
   }
@@ -353,10 +396,9 @@ export async function handleContentBeforeSave(
       speakableText: geoAeo.aeo.speakableCandidate,
     };
     try {
-      (content.data.seo.geoOptimization as any).topPassages = scorePassages(
-        rawContent,
-        primaryKw,
-      );
+      (
+        content.data.seo.geoOptimization as Record<string, unknown>
+      ).topPassages = scorePassages(rawContent, primaryKw);
       const blogSkill = auditBlogDeliveryContract({
         title: entryTitle,
         slug: content.slug || content.data.slug,
@@ -406,57 +448,14 @@ export async function handleContentBeforeSave(
   content.data.seo._cachedAt = new Date().toISOString();
   content.data.seo._cachedHash = computeContentHash(bodyContent);
 
-  return content;
+  return content as ProcessedSeoContent;
 }
 
-export async function handleContentAfterPublish(
-  event: any,
-  ctx: any,
-  options: SeoPluginOptions,
-  modIndexNow: boolean,
-) {
-  if (ctx?.log?.info) {
-    ctx.log.info("SEO Suite: Indexed published entry", {
-      id: event.id,
-      collection: event.collection,
-    });
-  }
-  await purgeProtocolCache(ctx);
-  if (modIndexNow) {
-    await handleIndexNowPublished(event, ctx, options);
-  }
-}
-
-export async function handleContentAfterSave(
-  event: any,
-  ctx: any,
-  options: SeoPluginOptions,
-  modIndexNow: boolean,
-) {
-  await purgeProtocolCache(ctx);
-  if (modIndexNow) {
-    await handleIndexNowPublished(event, ctx, options);
-  }
-}
-
-export async function handleContentAfterUnpublish(
-  event: any,
-  ctx: any,
-  options: SeoPluginOptions,
-  modIndexNow: boolean,
-) {
-  if (modIndexNow) {
-    await handleIndexNowTransition(event, ctx, options);
-  }
-}
-
-export async function handleContentAfterDelete(
-  event: any,
-  ctx: any,
-  options: SeoPluginOptions,
-  modIndexNow: boolean,
-) {
-  if (modIndexNow) {
-    await handleIndexNowDelete(event, ctx, options);
-  }
-}
+export {
+  handleContentAfterPublish,
+  handleContentAfterSave,
+  handleContentAfterUnpublish,
+  handleContentAfterDelete,
+  handleContentAfterRestore,
+  handleMediaAfterUpload,
+} from "./lifecycle-hooks.js";

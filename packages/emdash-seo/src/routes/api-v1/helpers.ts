@@ -1,7 +1,8 @@
+import type { SeoPluginContext } from "../../types.js";
 import type { DetectedEntity, EntityGap, ReadabilityMetrics } from "./types.js";
 
 export function jsonResponse(
-  data: any,
+  data: unknown,
   status = 200,
   extraHeaders: Record<string, string> = {},
 ): Response {
@@ -15,7 +16,9 @@ export function jsonResponse(
   });
 }
 
-export async function parseRequestBody(ctx: any): Promise<any> {
+export async function parseRequestBody(
+  ctx: SeoPluginContext,
+): Promise<Record<string, unknown>> {
   if (ctx?.input !== undefined && ctx.input !== null) {
     return ctx.input;
   }
@@ -23,7 +26,13 @@ export async function parseRequestBody(ctx: any): Promise<any> {
   if (!req) return {};
   try {
     if (typeof req.json === "function") {
-      return await req.json();
+      const parsed: unknown = await req.json();
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+      if (Array.isArray(parsed)) {
+        return { rules: parsed };
+      }
     }
   } catch {
     // Ignore JSON parsing errors
@@ -31,7 +40,7 @@ export async function parseRequestBody(ctx: any): Promise<any> {
   return {};
 }
 
-export function extractMetaParams(ctx: any): {
+export function extractMetaParams(ctx: SeoPluginContext): {
   collection?: string;
   id?: string;
 } {
@@ -63,7 +72,7 @@ export function extractMetaParams(ctx: any): {
   return {};
 }
 
-export function extractOpportunityId(ctx: any): string | null {
+export function extractOpportunityId(ctx: SeoPluginContext): string | null {
   if (ctx?.params?.id) return ctx.params.id;
   const req = ctx?.request || ctx?.req;
   if (req?.url) {

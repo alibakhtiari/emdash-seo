@@ -1,4 +1,4 @@
-import type { SeoPluginOptions } from "../types.js";
+import type { SeoPluginContext, SeoPluginOptions } from "../types.js";
 import { runSitewideAudit, type AuditEntryInput } from "./audit-runner.js";
 import {
   setLatestV1AuditSnapshot,
@@ -8,7 +8,10 @@ import {
 export const DIGEST_TASK_WEEKLY = "seo-weekly-digest";
 export const FANOUT_TASK_DAILY = "seo-indexnow-fanout";
 
-async function getSetting(ctx: any, key: string): Promise<string | undefined> {
+async function getSetting(
+  ctx: SeoPluginContext,
+  key: string,
+): Promise<string | undefined> {
   try {
     if (ctx?.settings?.get) {
       const v = await ctx.settings.get(key);
@@ -24,7 +27,9 @@ async function getSetting(ctx: any, key: string): Promise<string | undefined> {
   return undefined;
 }
 
-async function collectDigestEntries(ctx: any): Promise<AuditEntryInput[]> {
+async function collectDigestEntries(
+  ctx: SeoPluginContext,
+): Promise<AuditEntryInput[]> {
   const entries: AuditEntryInput[] = [];
   if (!ctx?.content?.list) return entries;
   for (const col of ["posts", "services", "pages"]) {
@@ -40,10 +45,15 @@ async function collectDigestEntries(ctx: any): Promise<AuditEntryInput[]> {
         if (!page?.items) break;
         for (const item of page.items) {
           entries.push({
-            id: item.id,
+            id: item.id || "",
             slug: item.slug || item.data?.slug || "",
             title: item.title || item.data?.title || "",
-            content: item.content || item.data?.content || "",
+            content:
+              typeof item.content === "string"
+                ? item.content
+                : typeof item.data?.content === "string"
+                  ? item.data.content
+                  : "",
             metaTitle: item.data?.seo?.metaTitle || item.metaTitle,
             metaDescription:
               item.data?.seo?.metaDescription || item.metaDescription,
@@ -79,7 +89,7 @@ export interface DigestResult {
  * Never throws; reports honest skip reasons instead.
  */
 export async function runSeoDigest(
-  ctx: any,
+  ctx: SeoPluginContext,
   _options: SeoPluginOptions,
 ): Promise<DigestResult> {
   const enabled = await getSetting(ctx, "digest_enabled");
@@ -130,8 +140,8 @@ export async function runSeoDigest(
   const arrow =
     delta > 0 ? `up ${delta}` : delta < 0 ? `down ${-delta}` : "unchanged";
   const topIssues = snapshot.report
-    .flatMap((r: any) =>
-      (r.issues || []).slice(0, 2).map((i: string) => `- ${r.url}: ${i}`),
+    .flatMap((r: { url?: string; issues?: string[] }) =>
+      (r.issues || []).slice(0, 2).map((i: string) => `- ${r.url || ""}: ${i}`),
     )
     .slice(0, 10);
   try {
@@ -179,10 +189,12 @@ export async function runSeoDigest(
 }
 
 /** Idempotently schedule plugin cron tasks (weekly digest, daily fan-out). */
-export async function ensureSeoSchedules(ctx: any): Promise<void> {
+export async function ensureSeoSchedules(ctx: SeoPluginContext): Promise<void> {
   if (!ctx?.cron?.schedule || !ctx?.cron?.list) return;
   try {
-    const existing = new Set((await ctx.cron.list()).map((t: any) => t?.name));
+    const existing = new Set(
+      ((await ctx.cron?.list?.()) ?? []).map((t: { name?: string }) => t?.name),
+    );
     if (!existing.has(DIGEST_TASK_WEEKLY)) {
       await ctx.cron.schedule(DIGEST_TASK_WEEKLY, { schedule: "0 8 * * 1" });
     }

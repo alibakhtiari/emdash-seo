@@ -1,9 +1,16 @@
+import { fileURLToPath } from "node:url";
 import {
   DEFAULT_OPTIONS,
   DEFAULT_LOCAL_BUSINESS,
   resolveSeoVariables,
 } from "./config.js";
-import type { SeoPluginOptions, FaqItem } from "./types.js";
+import type {
+  SeoHookEvent,
+  SeoPluginContext,
+  SeoPluginOptions,
+  SeoRouteHandler,
+  FaqItem,
+} from "./types.js";
 import { renderSitemap } from "./routes/sitemap.js";
 import { renderRobots } from "./routes/robots.js";
 import {
@@ -68,6 +75,7 @@ import {
   handleIndexNowPublished,
   handleIndexNowTransition,
   handleIndexNowDelete,
+  isIndexNowEnabled,
   getOrCreateIndexNowKey,
   submitToIndexNow,
   validateIndexNowKey,
@@ -190,12 +198,30 @@ import {
   handleContentAfterSave,
   handleContentAfterUnpublish,
   handleContentAfterDelete,
+  handleContentAfterRestore,
+  handleMediaAfterUpload,
 } from "./hooks/content-hooks.js";
 import { createPluginRoutes } from "./routes/plugin-routes.js";
+import {
+  EMDASH_SEO_VERSION,
+  EMDASH_SEO_ALLOWED_HOSTS,
+  EMDASH_SEO_CAPABILITIES,
+  EMDASH_SEO_ADMIN_PAGES,
+  EMDASH_SEO_FIELD_WIDGETS,
+  EMDASH_SEO_EDITOR_PANELS,
+  EMDASH_SEO_EDITOR_ACTIONS,
+  EMDASH_SEO_SETTINGS_SCHEMA,
+  EMDASH_SEO_MCP_TOOLS,
+} from "./plugin-manifest.js";
+import {
+  hasSeoRole,
+  SEO_MODULE_PERMISSIONS,
+  type SeoRoleInput,
+} from "./engine/auth.js";
 
 async function handleSeoCron(
-  event: any,
-  ctx: any,
+  event: SeoHookEvent,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<void> {
   const name = event?.name || event?.task || "";
@@ -359,88 +385,62 @@ export type {
   LinkQualityAuditResult,
 };
 
-export function hasSeoCap(role?: string | null): boolean {
-  return role === "admin" || role === "editor";
+export function hasSeoCap(role?: SeoRoleInput): boolean {
+  return hasSeoRole(role);
 }
 
 export {
   requireSeoCap,
   requireSeoCapFor,
   hasSeoRole,
+  normalizeRole,
   canManageModule,
   ROLE_CAPS_KEY,
+  SEO_MODULE_PERMISSIONS,
   type SeoManageModule,
+  type SeoRoleInput,
+  type SeoHostPermission,
   type RoleCapsMap,
 } from "./engine/auth.js";
 
-export const SEO_MANAGE_PERMISSION = "seo:manage";
+export const SEO_MANAGE_PERMISSION = SEO_MODULE_PERMISSIONS.audit;
 
 export function createPlugin(userOptions: Partial<SeoPluginOptions> = {}) {
   const options: SeoPluginOptions = { ...DEFAULT_OPTIONS, ...userOptions };
-  const modIndexNow =
-    options.modules?.indexNow ?? options.enableIndexNow ?? false;
+  const modIndexNow = isIndexNowEnabled(options);
   const routes = createPluginRoutes(options);
   for (const route of Object.values(routes)) {
-    const r = route as any;
+    const r: SeoRouteHandler = route;
     if (r && !r.public && !r.permission) r.permission = SEO_MANAGE_PERMISSION;
   }
 
+  const cont = { priority: 50, errorPolicy: "continue" as const };
   return {
     id: "emdash-seo",
-    version: "1.5.0",
-    capabilities: [
-      "content:read",
-      "content:write",
-      "page:inject",
-      "network:fetch",
-      "email:send",
-    ],
-    allowedHosts: ["api.indexnow.org"],
+    version: EMDASH_SEO_VERSION,
+    capabilities: [...EMDASH_SEO_CAPABILITIES],
+    allowedHosts: [...EMDASH_SEO_ALLOWED_HOSTS],
     storage: {},
     admin: {
-      pages: [{ path: "/settings", label: "WebABC SEO", icon: "globe" }],
+      pages: EMDASH_SEO_ADMIN_PAGES,
+      fieldWidgets: EMDASH_SEO_FIELD_WIDGETS,
+      editorPanels: EMDASH_SEO_EDITOR_PANELS,
+      editorActions: EMDASH_SEO_EDITOR_ACTIONS,
+      settingsSchema: EMDASH_SEO_SETTINGS_SCHEMA,
     },
+    mcp: { tools: EMDASH_SEO_MCP_TOOLS },
     hooks: {
-      "page:metadata": defineHook(
-        async (event: any, ctx: any) => handlePageMetadata(event, ctx, options),
-        { priority: 10, errorPolicy: "continue" },
-      ),
-      "plugin:uninstall": defineHook(
-        async (event: any, ctx: any) => handlePluginUninstall(event, ctx),
-        { priority: 100 },
-      ),
-      "content:beforeSave": defineHook(
-        async (event: any) => handleContentBeforeSave(event, options),
-        { priority: 100 },
-      ),
-      "content:afterPublish": defineHook(
-        async (event: any, ctx: any) =>
-          handleContentAfterPublish(event, ctx, options, modIndexNow),
-        { priority: 100 },
-      ),
-      "content:afterSave": defineHook(
-        async (event: any, ctx: any) =>
-          handleContentAfterSave(event, ctx, options, modIndexNow),
-        { priority: 50, errorPolicy: "continue" },
-      ),
-      "content:afterUnpublish": defineHook(
-        async (event: any, ctx: any) =>
-          handleContentAfterUnpublish(event, ctx, options, modIndexNow),
-        { priority: 50, errorPolicy: "continue" },
-      ),
-      "content:afterDelete": defineHook(
-        async (event: any, ctx: any) =>
-          handleContentAfterDelete(event, ctx, options, modIndexNow),
-        { priority: 50, errorPolicy: "continue" },
-      ),
-      "plugin:activate": defineHook(
-        async (_event: any, ctx: any) => ensureSeoSchedules(ctx),
-        { priority: 50, errorPolicy: "continue" },
-      ),
-      cron: defineHook(
-        async (event: any, ctx: any) => handleSeoCron(event, ctx, options),
-        { priority: 50, errorPolicy: "continue" },
-      ),
+      "page:metadata": defineHook((e: SeoHookEvent, c: SeoPluginContext) => handlePageMetadata(e as import("./types.js").PageMetadataEvent, c, options), { priority: 10, errorPolicy: "continue" }),
+      "plugin:uninstall": defineHook((e: SeoHookEvent, c: SeoPluginContext) => handlePluginUninstall(e, c), { priority: 100 }),
+      "content:beforeSave": defineHook((e: SeoHookEvent) => handleContentBeforeSave(e, options), { priority: 100 }),
+      "content:afterPublish": defineHook((e: SeoHookEvent, c: SeoPluginContext) => handleContentAfterPublish(e, c, options, modIndexNow), { priority: 100 }),
+      "content:afterSave": defineHook((e: SeoHookEvent, c: SeoPluginContext) => handleContentAfterSave(e, c, options, modIndexNow), cont),
+      "content:afterUnpublish": defineHook((e: SeoHookEvent, c: SeoPluginContext) => handleContentAfterUnpublish(e, c, options, modIndexNow), cont),
+      "content:afterDelete": defineHook((e: SeoHookEvent, c: SeoPluginContext) => handleContentAfterDelete(e, c, options, modIndexNow), cont),
+      "content:afterRestore": defineHook((e: SeoHookEvent, c: SeoPluginContext) => handleContentAfterRestore(e, c, options, modIndexNow), cont),
+      "media:afterUpload": defineHook((e: SeoHookEvent, c: SeoPluginContext) => handleMediaAfterUpload(e, c), cont),
+      "plugin:activate": defineHook((_e: SeoHookEvent, c: SeoPluginContext) => ensureSeoSchedules(c), cont),
+      cron: defineHook((e: SeoHookEvent, c: SeoPluginContext) => handleSeoCron(e, c, options), cont),
     },
     routes,
   };
@@ -451,18 +451,20 @@ export function seoPlugin(userOptions: Partial<SeoPluginOptions> = {}) {
 
   return {
     id: "emdash-seo",
-    version: "1.5.0",
+    version: EMDASH_SEO_VERSION,
     entrypoint: "@emdash/plugin-seo",
     format: "native" as const,
-    capabilities: [
-      "content:read",
-      "content:write",
-      "page:inject",
-      "network:fetch",
-      "email:send",
-    ],
-    adminEntry: new URL("./admin.tsx", import.meta.url).pathname,
-    adminPages: [{ path: "/settings", label: "WebABC SEO", icon: "globe" }],
+    capabilities: [...EMDASH_SEO_CAPABILITIES],
+    allowedHosts: [...EMDASH_SEO_ALLOWED_HOSTS],
+    adminEntry: fileURLToPath(new URL("./admin.tsx", import.meta.url)).replace(
+      /\\/g,
+      "/",
+    ),
+    adminPages: EMDASH_SEO_ADMIN_PAGES,
+    fieldWidgets: EMDASH_SEO_FIELD_WIDGETS,
+    editorPanels: EMDASH_SEO_EDITOR_PANELS,
+    editorActions: EMDASH_SEO_EDITOR_ACTIONS,
+    settingsSchema: EMDASH_SEO_SETTINGS_SCHEMA,
     storage: {},
     options,
   };

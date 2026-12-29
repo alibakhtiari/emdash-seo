@@ -1,4 +1,8 @@
-import type { SeoPluginOptions } from "../../types.js";
+import type {
+  SeoContentEntry,
+  SeoPluginContext,
+  SeoPluginOptions,
+} from "../../types.js";
 import { jsonResponse, parseRequestBody } from "./helpers.js";
 import {
   extractAutoFaqs,
@@ -19,7 +23,7 @@ type EmbedTexts = (texts: string[]) => Promise<number[][]>;
  * lexical token-overlap otherwise. Same 0.3 floor either way; null below it.
  */
 export async function pickDirectAnswer(
-  ctx: any,
+  ctx: SeoPluginContext,
   q: string,
   faqs: Array<{ question: string; answer: string }>,
 ): Promise<string | null> {
@@ -75,7 +79,7 @@ export async function pickDirectAnswer(
  * in RankMath/Yoast. Read-only, public-safe (published content only).
  */
 export async function handleSeoAnswers(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   const req = ctx?.request || ctx?.req;
@@ -84,30 +88,46 @@ export async function handleSeoAnswers(
     req?.method && req.method !== "GET"
       ? await parseRequestBody(ctx).catch(() => ({}))
       : {};
-  const q: string = (
-    url?.searchParams.get("q") ||
-    (body as any)?.q ||
-    ""
+  const q: string = String(
+    url?.searchParams.get("q") || (body as Record<string, unknown>)?.q || "",
   ).trim();
   const collection =
-    url?.searchParams.get("collection") || (body as any)?.collection;
-  const id = url?.searchParams.get("id") || (body as any)?.id;
+    url?.searchParams.get("collection") ||
+    (body as Record<string, unknown>)?.collection;
+  const id =
+    url?.searchParams.get("id") || (body as Record<string, unknown>)?.id;
 
   let title = "";
   let slug = "";
-  let contentHtml = (body as any)?.contentHtml || (body as any)?.content || "";
+  let contentHtml = String(
+    (body as Record<string, unknown>)?.contentHtml ||
+      (body as Record<string, unknown>)?.content ||
+      "",
+  );
   let canonical = "";
 
-  if ((!contentHtml || !title) && ctx?.content?.get && collection && id) {
+  if (
+    (!contentHtml || !title) &&
+    ctx?.content?.get &&
+    collection &&
+    id &&
+    !/^(_emdash|api)(\/|$)/i.test(String(collection))
+  ) {
     try {
-      const entry: any = await ctx.content.get(collection, id);
+      const entry: SeoContentEntry | null | undefined = await ctx.content.get(
+        String(collection),
+        String(id),
+      );
       if (entry) {
-        // Public endpoint: never disclose non-published entries.
+        // Public endpoint: never disclose non-published or noIndex entries.
         const status = entry.status || entry.data?.status;
         if (status && status !== "published") {
           return jsonResponse({ error: "Entry not found." }, 404);
         }
         const data = entry.data || {};
+        if (data.seo?.noIndex === true || data.noIndex === true) {
+          return jsonResponse({ error: "Entry not found." }, 404);
+        }
         title = data.title || entry.title || "";
         slug = entry.slug || data.slug || String(id);
         if (!contentHtml)

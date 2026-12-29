@@ -4,14 +4,22 @@
  * Takes a 404 target path and returns ranked candidate URLs scored by similarity.
  */
 
-import type { SeoPluginOptions } from "../types.js";
+import type { SeoPluginContext, SeoPluginOptions } from "../types.js";
 import { rankCandidates, type RankedMatch } from "../engine/fuzzy-matcher.js";
 import { listPublishedSchemaUrls } from "./schema-map.js";
+import { requireSeoCapFor } from "../engine/auth.js";
 
 export async function handleFuzzyRedirects(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "redirects");
+  if (denied) {
+    return new Response(denied.body, {
+      status: denied.status,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   const req = ctx?.request || ctx?.req;
   let target = "";
   let minScore = 0.45;
@@ -29,8 +37,11 @@ export async function handleFuzzyRedirects(
       }
 
       if (req.method === "POST") {
-        const body = ctx?.input || (await req.json?.().catch(() => ({}))) || {};
-        if (body.target) target = body.target;
+        const body = (ctx?.input ||
+          (await req.json?.().catch(() => ({}))) ||
+          {}) as Record<string, unknown>;
+        if (typeof body.target === "string" && body.target)
+          target = body.target;
         if (typeof body.minScore === "number") minScore = body.minScore;
         if (typeof body.limit === "number") limit = body.limit;
       }

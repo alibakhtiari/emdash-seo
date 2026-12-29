@@ -5,8 +5,20 @@
  * Serves XML (/schemamap.xml) or JSON (/_emdash/api/seo/schema-map).
  */
 
-import type { SeoPluginOptions } from "../types.js";
+import type { SeoPluginContext, SeoPluginOptions } from "../types.js";
 import { buildPageUrl } from "../engine/urls.js";
+import { cachedProtocol } from "../engine/protocol-cache.js";
+
+const ADMIN_SLUGS_RE = /^(_emdash|api)(\/|$)/;
+
+function escapeXml(unsafe: string): string {
+  return unsafe
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
 
 export interface SchemaMapItem {
   url: string;
@@ -18,7 +30,7 @@ export interface SchemaMapItem {
  * Enumerate published entries across all collections with a public URL pattern.
  */
 export async function listPublishedSchemaUrls(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<SchemaMapItem[]> {
   const siteUrl = options.siteUrl.replace(/\/+$/, "");
@@ -26,19 +38,29 @@ export async function listPublishedSchemaUrls(
 
   if (ctx?.content) {
     try {
-      // 1. Try dynamic SchemaRegistry enumeration
+      // 1. Prefer EmDash 1.8.0 native ctx.schema.listCollections() (requires schema:read)
       let collections: Array<{ slug: string; urlPattern?: string }> = [];
 
-      try {
-        const { SchemaRegistry } = await import("emdash");
-        const { getDb } = await import("emdash/runtime");
-        const db = await getDb?.();
-        if (db) {
-          const registry = new SchemaRegistry(db);
-          collections = await registry.listCollections();
+      if (ctx?.schema?.listCollections) {
+        try {
+          collections = (await ctx.schema.listCollections()) || [];
+        } catch {
+          // Fall through to legacy SchemaRegistry
         }
-      } catch {
-        // Fall back to common collections if SchemaRegistry is unavailable
+      }
+
+      if (collections.length === 0) {
+        try {
+          const { SchemaRegistry } = await import("emdash");
+          const { getDb } = await import("emdash/runtime");
+          const db = await getDb?.();
+          if (db) {
+            const registry = new SchemaRegistry(db);
+            collections = await registry.listCollections();
+          }
+        } catch {
+          // Fall back to common collections if SchemaRegistry is unavailable
+        }
       }
 
       const cfg = {
@@ -71,6 +93,7 @@ export async function listPublishedSchemaUrls(
       }
 
       for (const col of collections) {
+        if (ADMIN_SLUGS_RE.test(col.slug)) continue;
         const urlPattern =
           col.urlPattern ||
           (col.slug === "pages" ? "/{slug}" : `/${col.slug}/{slug}`);
@@ -78,7 +101,7 @@ export async function listPublishedSchemaUrls(
         let count = 0;
 
         do {
-          const page = await ctx.content.list(col.slug, {
+          const page = await ctx.content?.list?.(col.slug, {
             limit: 100,
             cursor,
             where: { status: "published" },
@@ -87,7 +110,14 @@ export async function listPublishedSchemaUrls(
           if (!page || !page.items) break;
 
           for (const item of page.items) {
-            if (!item.slug) continue;
+            if (!item.slug || ADMIN_SLUGS_RE.test(item.slug)) continue;
+            const data = (item.data || {}) as Record<string, unknown>;
+            if (
+              (data.seo as { noIndex?: boolean } | undefined)?.noIndex ===
+                true ||
+              data.noIndex === true
+            )
+              continue;
 
             const locale = item.locale || cfg.defaultLocale;
             const url = buildPageUrl({
@@ -138,11 +168,9 @@ export async function listPublishedSchemaUrls(
  * Render Schema Map in XML or JSON format.
  */
 export async function renderSchemaMap(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
-  const items = await listPublishedSchemaUrls(ctx, options);
-
   const req = ctx?.request || ctx?.req;
   const acceptHeader = req?.headers?.get?.("accept") || "";
   const url = req?.url || "";
@@ -152,6 +180,7 @@ export async function renderSchemaMap(
     url.includes("/api/");
 
   if (wantsJson) {
+    const items = await listPublishedSchemaUrls(ctx, options);
     return new Response(JSON.stringify({ items }, null, 2), {
       status: 200,
       headers: {
@@ -161,21 +190,25 @@ export async function renderSchemaMap(
     });
   }
 
-  // XML format
-  const xmlUrls = items
-    .map(
-      (item) =>
-        `  <url>\n    <loc>${item.url}</loc>\n    <lastmod>${item.updatedAt}</lastmod>\n  </url>`,
-    )
-    .join("\n");
+  return cachedProtocol(ctx, "seo:cache:schemamap.xml", async () => {
+    const items = await listPublishedSchemaUrls(ctx, options);
+    // XML format
+    const xmlUrls = items
+      .map(
+        (item) =>
+          `  <url>\n    <loc>${escapeXml(item.url)}</loc>\n    <lastmod>${escapeXml(item.updatedAt)}</lastmod>\n  </url>`,
+      )
+      .join("\n");
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xmlUrls}\n</urlset>`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xmlUrls}\n</urlset>`;
 
-  return new Response(xml, {
-    status: 200,
-    headers: {
-      "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=3600",
-    },
+    return new Response(xml, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/xml; charset=utf-8",
+        "Cache-Control": "public, max-age=3600, s-maxage=3600",
+        "X-Robots-Tag": "noindex",
+      },
+    });
   });
 }

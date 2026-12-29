@@ -7,6 +7,7 @@ import type {
   EntrySeoMetadata,
   HowToStep,
   LocalBusinessBranch,
+  SchemaNode,
 } from "../types.js";
 
 export function slugify(str: string): string {
@@ -20,7 +21,7 @@ export function buildAuthorNode(
   author: AuthorProfile,
   siteUrl: string,
   suffix = "author",
-): Record<string, any> {
+): SchemaNode {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, "");
   const authorSlug = slugify(author.name || "editorial-team");
   const authorId = `${cleanSiteUrl}/author/${authorSlug}#${suffix}`;
@@ -63,7 +64,7 @@ export function buildHowToNode(
   title: string,
   description: string,
   imageUrl?: string,
-): Record<string, any> {
+): SchemaNode {
   const cleanCanonical = canonicalUrl.replace(/\/+$/, "");
   return {
     "@type": "HowTo",
@@ -145,7 +146,7 @@ export function inferSchemaType(
 export function buildLocationNodes(
   business: { name: string; locations?: LocalBusinessBranch[] },
   cleanSiteUrl: string,
-): Record<string, any>[] {
+): SchemaNode[] {
   return (business.locations || []).slice(0, 5).map((loc, i) => ({
     "@type": "LocalBusiness",
     "@id": `${cleanSiteUrl}/#location-${i + 1}`,
@@ -196,7 +197,7 @@ export interface PlaceNodeContext {
   authorName?: string;
   imageUrl?: string;
   datePublished?: string;
-  overrides: Record<string, any>;
+  overrides: Record<string, unknown>;
 }
 
 /**
@@ -206,7 +207,7 @@ export interface PlaceNodeContext {
 export function buildPlaceNode(
   schemaType: string,
   ctx: PlaceNodeContext,
-): Record<string, any> | null {
+): SchemaNode | null {
   const {
     title,
     description,
@@ -245,7 +246,7 @@ export function buildPlaceNode(
         overrides.applicationCategory || "DeveloperApplication",
       operatingSystem: overrides.operatingSystem || "Web, All",
       publisher: { "@id": `${cleanSiteUrl}/#organization` },
-      offers: overrides.offers || {
+      offers: (overrides.offers as SchemaNode | undefined) || {
         "@type": "Offer",
         price: String(overrides.price ?? "0"),
         priceCurrency: String(overrides.priceCurrency || "USD"),
@@ -362,11 +363,14 @@ export function buildPlaceNode(
   return null;
 }
 
-export function buildMerchantOffer(seo: EntrySeoMetadata): Record<string, any> {
+export function buildMerchantOffer(seo: EntrySeoMetadata): SchemaNode {
   const overrides = seo.schemaOverrides || {};
-  const pick = (k: string) => (seo as any)[k] ?? overrides[k];
-  const ship = pick("shippingDetails");
-  const ret = pick("hasMerchantReturnPolicy");
+  const pick = (k: string) =>
+    (seo as unknown as Record<string, unknown>)[k] ?? overrides[k];
+  const ship = pick("shippingDetails") as
+    EntrySeoMetadata["shippingDetails"] | undefined;
+  const ret = pick("hasMerchantReturnPolicy") as
+    EntrySeoMetadata["hasMerchantReturnPolicy"] | undefined;
 
   return {
     "@type": "Offer",

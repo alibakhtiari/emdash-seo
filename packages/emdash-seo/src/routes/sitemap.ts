@@ -1,6 +1,7 @@
-import type { SeoPluginOptions } from "../types.js";
+import type { SeoPluginContext, SeoPluginOptions } from "../types.js";
 import { buildPageUrl } from "../engine/urls.js";
 import { cachedProtocol } from "../engine/protocol-cache.js";
+import { resolveCollections } from "./collection-resolver.js";
 
 /** Max URLs per sitemap file (sitemaps.org limit is 50k; 1000 keeps edge CPU safe). */
 export const SITEMAP_PAGE_SIZE = 1000;
@@ -103,7 +104,7 @@ export function generateSitemapXml(entries: SitemapEntry[]): string {
       `  <url>\n    <loc>${escapeXml(entry.loc)}</loc>` +
         `${entry.lastmod ? `\n    <lastmod>${entry.lastmod}</lastmod>` : ""}` +
         `${entry.changefreq ? `\n    <changefreq>${entry.changefreq}</changefreq>` : ""}` +
-        `${entry.priority ? `\n    <priority>${entry.priority.toFixed(1)}</priority>` : ""}` +
+        `${entry.priority != null ? `\n    <priority>${entry.priority.toFixed(1)}</priority>` : ""}` +
         `${altParts.join("")}${imgParts.join("")}${videoParts.join("")}\n  </url>`,
     );
   }
@@ -173,7 +174,7 @@ function collectEntryVideos(
 function isNewsFresh(lastmod: unknown): boolean {
   if (!lastmod) return false;
   const t = new Date(
-    typeof lastmod === "string" ? lastmod : (lastmod as any),
+    typeof lastmod === "string" ? lastmod : (lastmod as string | number | Date),
   ).getTime();
   if (!Number.isFinite(t)) return false;
   return Date.now() - t < 2 * 24 * 60 * 60 * 1000;
@@ -196,7 +197,7 @@ export function generateNewsSitemapXml(
 }
 
 export async function renderSitemapNews(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   return cachedProtocol(ctx, "seo:cache:sitemap-news.xml", async () => {
@@ -208,7 +209,8 @@ export async function renderSitemapNews(
       generateNewsSitemapXml(
         fresh,
         options.siteName,
-        (options as any).defaultLocale || "en",
+        (options as SeoPluginOptions & { defaultLocale?: string })
+          .defaultLocale || "en",
       ),
     );
   });
@@ -222,17 +224,7 @@ export function chunkEntries<T>(items: T[], size = SITEMAP_PAGE_SIZE): T[][] {
   return chunks;
 }
 
-function listCollections(
-  ctx: any,
-): Array<{ slug: string; urlPattern?: string }> {
-  const fromCtx = ctx?.collections || ctx?.content?.collections;
-  if (Array.isArray(fromCtx) && fromCtx.length > 0) return fromCtx;
-  return [
-    { slug: "services", urlPattern: "/services/{slug}" },
-    { slug: "posts", urlPattern: "/posts/{slug}" },
-    { slug: "pages", urlPattern: "/{slug}" },
-  ];
-}
+const listCollections = (ctx: SeoPluginContext) => resolveCollections(ctx);
 
 /** Effective per-file URL cap: sitemapOptions.maxUrlsPerFile or protocol default. */
 function pageSize(options: SeoPluginOptions): number {
@@ -246,9 +238,10 @@ function pageSize(options: SeoPluginOptions): number {
 function extractContentImages(content: unknown, siteUrl: string): string[] {
   if (typeof content !== "string" || content.length === 0) return [];
   const out: string[] = [];
+  const snippet = content.slice(0, 20000);
   const re = /<img[^>]+src=["']([^"']+)["']/gi;
   let m: RegExpExecArray | null;
-  while (out.length < 3 && (m = re.exec(content.slice(0, 20000))) !== null) {
+  while (out.length < 3 && (m = re.exec(snippet)) !== null) {
     const src = m[1].trim();
     if (!src || src.startsWith("data:")) continue;
     out.push(
@@ -266,8 +259,9 @@ function extractContentImages(content: unknown, siteUrl: string): string[] {
  * listed in sitemapOptions.excludeCollections.
  */
 export async function collectSitemapEntries(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
+  onlyCollection?: string,
 ): Promise<CollectedSitemap[]> {
   const siteUrl = options.siteUrl.replace(/\/+$/, "");
   const out: CollectedSitemap[] = [];
@@ -279,7 +273,9 @@ export async function collectSitemapEntries(
 
   if (!ctx?.content?.list) return out;
 
-  for (const col of listCollections(ctx)) {
+  const trailingSlash = ctx?.site?.trailingSlash === "never" ? false : true;
+  for (const col of await listCollections(ctx)) {
+    if (onlyCollection && col.slug !== onlyCollection) continue;
     if (ADMIN_SLUGS_RE.test(col.slug)) continue;
     if (excluded.has(col.slug.toLowerCase())) continue;
     const entries: SitemapEntry[] = [];
@@ -295,7 +291,11 @@ export async function collectSitemapEntries(
         for (const item of page.items) {
           if (!item.slug || ADMIN_SLUGS_RE.test(item.slug)) continue;
           const data = (item.data || {}) as Record<string, unknown>;
-          if ((data.seo as any)?.noIndex === true || data.noIndex === true)
+          if (
+            item.seo?.noIndex === true ||
+            (data.seo as { noIndex?: boolean } | undefined)?.noIndex === true ||
+            data.noIndex === true
+          )
             continue;
           const urlPattern =
             col.urlPattern ||
@@ -305,9 +305,16 @@ export async function collectSitemapEntries(
             slug: item.slug,
             siteUrl,
             urlPattern,
+            trailingSlash,
           });
           if (!loc) continue;
-          const lastmod = item.updatedAt || item.createdAt || undefined;
+          const rawLastmod: unknown = item.updatedAt || item.createdAt;
+          const lastmod =
+            typeof rawLastmod === "string"
+              ? rawLastmod
+              : typeof rawLastmod === "number" || rawLastmod instanceof Date
+                ? new Date(rawLastmod).toISOString()
+                : undefined;
           const images: SitemapEntry["images"] = [];
           const imgLoc =
             (typeof data.ogImage === "string" && data.ogImage) ||
@@ -331,23 +338,15 @@ export async function collectSitemapEntries(
           }
           entries.push({
             loc,
-            lastmod:
-              typeof lastmod === "string"
-                ? lastmod
-                : lastmod
-                  ? new Date(lastmod).toISOString()
-                  : undefined,
+            lastmod,
             changefreq: col.slug === "posts" ? "daily" : "weekly",
             images: images.length > 0 ? images : undefined,
             videos: collectEntryVideos(data, images[0]?.loc, siteUrl),
-            ...(isNewsFresh(lastmod)
+            ...(lastmod && isNewsFresh(lastmod)
               ? {
                   newsTitle:
                     (typeof data.title === "string" && data.title) || item.slug,
-                  newsDate:
-                    typeof lastmod === "string"
-                      ? lastmod
-                      : new Date(lastmod).toISOString(),
+                  newsDate: lastmod,
                 }
               : {}),
           });
@@ -390,7 +389,7 @@ function defaultEntries(siteUrl: string): SitemapEntry[] {
 }
 
 export async function renderSitemap(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   return cachedProtocol(ctx, "seo:cache:sitemap.xml", async () => {
@@ -414,7 +413,7 @@ export async function renderSitemap(
 
 /** Sitemap index over per-collection sitemaps, paginated at SITEMAP_PAGE_SIZE. */
 export async function renderSitemapIndex(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
   collected?: CollectedSitemap[],
 ): Promise<Response> {
@@ -441,31 +440,39 @@ export async function renderSitemapIndex(
 
 /** Per-collection sitemap (sitemap-{collection}.xml, optional `-{page}` suffix). */
 export async function renderSitemapCollection(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
   collection?: string,
 ): Promise<Response> {
   const siteUrl = options.siteUrl.replace(/\/+$/, "");
-  const slug =
+  const rawSlug =
     collection ??
     ctx?.params?.collection ??
     ctx?.collection ??
     ctx?.input?.collection;
-  const collected = await collectSitemapEntries(ctx, options);
-  const match = slug
-    ? collected.find((c) => c.collection === slug)
-    : collected[0];
-  if (!match) {
-    return xmlResponse(generateSitemapXml(defaultEntries(siteUrl)));
-  }
+  const slug = typeof rawSlug === "string" && rawSlug ? rawSlug : undefined;
   const pageNum = Math.max(
     1,
     Number(ctx?.params?.page ?? ctx?.input?.page ?? 1) || 1,
   );
-  const chunks = chunkEntries(match.entries, pageSize(options));
-  return xmlResponse(
-    generateSitemapXml(chunks[Math.min(pageNum, chunks.length) - 1] || []),
-  );
+  const cacheKey = slug
+    ? `seo:cache:sitemap-${slug}${pageNum > 1 ? `-${pageNum}` : ""}.xml`
+    : "seo:cache:sitemap.xml";
+  return cachedProtocol(ctx, cacheKey, async () => {
+    const collected = await collectSitemapEntries(ctx, options, slug);
+    const match = slug
+      ? collected.find((c) => c.collection === slug)
+      : collected[0];
+    if (!match) {
+      return xmlResponse(
+        generateSitemapXml(slug ? [] : defaultEntries(siteUrl)),
+      );
+    }
+    const chunks = chunkEntries(match.entries, pageSize(options));
+    return xmlResponse(
+      generateSitemapXml(chunks[Math.min(pageNum, chunks.length) - 1] || []),
+    );
+  });
 }
 
 /** Minimal XSL stylesheet so /sitemap.xsl renders human-readable in browsers. */

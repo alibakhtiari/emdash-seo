@@ -1,4 +1,9 @@
-import type { AuditSnapshot, RedirectRule } from "../../types.js";
+import type {
+  AuditSnapshot,
+  RedirectRule,
+  SeoHostRedirects,
+  SeoPluginContext,
+} from "../../types.js";
 import type { NotFoundEntry } from "./types.js";
 
 export let latestV1AuditSnapshot: AuditSnapshot | null = null;
@@ -32,7 +37,7 @@ function toHistoryPoint(snapshot: AuditSnapshot): AuditHistoryPoint {
 
 /** Append a snapshot to the capped history (memory + KV, best-effort). */
 export async function appendAuditHistory(
-  ctx: any,
+  ctx: SeoPluginContext,
   snapshot: AuditSnapshot,
 ): Promise<void> {
   const point = toHistoryPoint(snapshot);
@@ -47,7 +52,9 @@ export async function appendAuditHistory(
 }
 
 /** Load history newest-last (memory first, KV fallback). */
-export async function getAuditHistory(ctx: any): Promise<AuditHistoryPoint[]> {
+export async function getAuditHistory(
+  ctx: SeoPluginContext,
+): Promise<AuditHistoryPoint[]> {
   if (auditHistory.length > 0) return [...auditHistory];
   try {
     const raw = await ctx?.kv?.get?.(AUDIT_HISTORY_KV_KEY);
@@ -79,18 +86,21 @@ export const V1_REDIRECTS_KV_KEY = "seo:v1:redirects";
 export const V1_404S_KV_KEY = "seo:v1:404s";
 
 type KvLike = {
-  get(key: string): Promise<any>;
-  set(key: string, val: any): Promise<any>;
+  get(key: string): Promise<unknown>;
+  set(key: string, val: unknown): Promise<unknown>;
 };
 
-function readKv(ctx: any): KvLike | null {
+function readKv(ctx: SeoPluginContext): KvLike | null {
   const kv = ctx?.kv;
   if (kv && typeof kv.get === "function" && typeof kv.set === "function")
     return kv as KvLike;
   return null;
 }
 
-async function loadArrayKey(ctx: any, key: string): Promise<any[] | null> {
+async function loadArrayKey(
+  ctx: SeoPluginContext,
+  key: string,
+): Promise<unknown[] | null> {
   const kv = readKv(ctx);
   if (!kv) return null;
   try {
@@ -107,9 +117,9 @@ async function loadArrayKey(ctx: any, key: string): Promise<any[] | null> {
 }
 
 async function saveArrayKey(
-  ctx: any,
+  ctx: SeoPluginContext,
   key: string,
-  value: any[],
+  value: unknown[],
 ): Promise<void> {
   const kv = readKv(ctx);
   if (!kv) return;
@@ -123,35 +133,37 @@ async function saveArrayKey(
 // The EmDash host exposes ctx.redirects (RedirectAccess): list() returns
 // PaginatedResult {items}, never a bare array. Prefer it as source of truth;
 // KV snapshot second; module memory last (dev/test fallback).
-function hostRedirectAccess(ctx: any): any | null {
+function hostRedirectAccess(ctx?: SeoPluginContext): SeoHostRedirects | null {
   const r = ctx?.redirects;
-  return r && typeof r.list === "function" ? r : null;
+  return r && !Array.isArray(r) && typeof r.list === "function" ? r : null;
 }
 
 // Map a host RedirectInfo row onto the plugin RedirectRule shape.
 // Extra host fields (_rev for conditional writes, hits, group) ride along.
-export function fromHostRedirect(info: any): RedirectRule {
+export function fromHostRedirect(info: Record<string, unknown>): RedirectRule {
   const comparison = info?.isPattern ? "regex" : "exact";
   return {
     id: String(info?.id ?? ""),
-    pattern: info?.source ?? "",
-    from: info?.source ?? "",
-    destination: info?.destination ?? "",
-    to: info?.destination ?? "",
+    pattern: String(info?.source ?? ""),
+    from: String(info?.source ?? ""),
+    destination: String(info?.destination ?? ""),
+    to: String(info?.destination ?? ""),
     comparison,
     matchType: comparison,
     statusCode: Number(info?.type ?? 301),
     status: info?.enabled === false ? "inactive" : "active",
     hitCount: typeof info?.hits === "number" ? info.hits : undefined,
-    ...(info?.groupName ? { groupName: info.groupName } : {}),
+    ...(typeof info?.groupName === "string"
+      ? { groupName: info.groupName }
+      : {}),
     ...(info?.auto ? { auto: true } : {}),
   } as RedirectRule;
 }
 
-export function toHostCreateInput(rule: RedirectRule): Record<string, any> {
+export function toHostCreateInput(rule: RedirectRule): Record<string, unknown> {
   return {
-    source: rule.pattern || (rule as any).from,
-    destination: rule.destination ?? (rule as any).to,
+    source: rule.pattern || rule.from,
+    destination: rule.destination ?? rule.to,
     type: Number(rule.statusCode ?? 301),
     enabled: (rule.status || "active") !== "inactive",
   };
@@ -159,7 +171,9 @@ export function toHostCreateInput(rule: RedirectRule): Record<string, any> {
 
 // Load persisted redirect rules into the module store when KV is available.
 // Falls back to the in-memory array (and ctx.redirects when provided).
-export async function loadRedirectRules(ctx?: any): Promise<RedirectRule[]> {
+export async function loadRedirectRules(
+  ctx?: SeoPluginContext,
+): Promise<RedirectRule[]> {
   if (Array.isArray(ctx?.redirects)) return ctx.redirects;
   const host = hostRedirectAccess(ctx);
   if (host) {
@@ -167,22 +181,27 @@ export async function loadRedirectRules(ctx?: any): Promise<RedirectRule[]> {
       const collected: RedirectRule[] = [];
       let cursor: string | undefined;
       for (let page = 0; page < 5; page++) {
-        const res = await host.list({
+        const res = await host.list?.({
           limit: 100,
           ...(cursor ? { cursor } : {}),
         });
         const items = Array.isArray(res) ? res : res?.items;
         if (!Array.isArray(items) || items.length === 0) break;
-        for (const info of items) collected.push(fromHostRedirect(info));
-        cursor = (res as any)?.cursor;
-        if (!(res as any)?.hasMore || !cursor) break;
+        for (const info of items)
+          collected.push(fromHostRedirect(info as Record<string, unknown>));
+        cursor = (res as { cursor?: string; hasMore?: boolean })?.cursor;
+        if (
+          !(res as { cursor?: string; hasMore?: boolean })?.hasMore ||
+          !cursor
+        )
+          break;
       }
       return collected;
     } catch {
       // Fall through to KV/memory
     }
   }
-  const persisted = await loadArrayKey(ctx, V1_REDIRECTS_KV_KEY);
+  const persisted = ctx ? await loadArrayKey(ctx, V1_REDIRECTS_KV_KEY) : null;
   if (persisted) {
     v1RedirectRules = persisted as RedirectRule[];
     return v1RedirectRules;
@@ -191,22 +210,28 @@ export async function loadRedirectRules(ctx?: any): Promise<RedirectRule[]> {
 }
 
 // Persist the module store to KV when available. Memory always holds the data.
-export async function persistRedirectRules(ctx?: any): Promise<void> {
-  await saveArrayKey(ctx, V1_REDIRECTS_KV_KEY, v1RedirectRules);
+export async function persistRedirectRules(
+  ctx?: SeoPluginContext,
+): Promise<void> {
+  if (ctx) await saveArrayKey(ctx, V1_REDIRECTS_KV_KEY, v1RedirectRules);
 }
 
 // Load persisted 404 logs into the module store when KV is available.
-export async function load404Logs(ctx?: any): Promise<NotFoundEntry[]> {
+export async function load404Logs(
+  ctx?: SeoPluginContext,
+): Promise<NotFoundEntry[]> {
   if (Array.isArray(ctx?.notFoundLog)) return ctx.notFoundLog;
-  const persisted = await loadArrayKey(ctx, V1_404S_KV_KEY);
+  const persisted = ctx ? await loadArrayKey(ctx, V1_404S_KV_KEY) : null;
   if (persisted) {
     v1NotFoundLogs = persisted as NotFoundEntry[];
     return v1NotFoundLogs;
   }
-  if (ctx?.redirects?.get404s) {
+  const hostRedirects =
+    ctx?.redirects && !Array.isArray(ctx.redirects) ? ctx.redirects : null;
+  if (hostRedirects?.get404s) {
     try {
-      const dbLogs = await ctx.redirects.get404s();
-      if (Array.isArray(dbLogs)) return dbLogs;
+      const dbLogs = await hostRedirects.get404s();
+      if (Array.isArray(dbLogs)) return dbLogs as unknown as NotFoundEntry[];
     } catch {
       // Fall through to memory fallback
     }
@@ -215,8 +240,8 @@ export async function load404Logs(ctx?: any): Promise<NotFoundEntry[]> {
 }
 
 // Persist the module 404 store to KV when available.
-export async function persist404Logs(ctx?: any): Promise<void> {
-  await saveArrayKey(ctx, V1_404S_KV_KEY, v1NotFoundLogs);
+export async function persist404Logs(ctx?: SeoPluginContext): Promise<void> {
+  if (ctx) await saveArrayKey(ctx, V1_404S_KV_KEY, v1NotFoundLogs);
 }
 
 // Bump the hit counter for the rule that served a redirect.
@@ -254,7 +279,7 @@ export function record404Hit(
 
 // Record a 404 hit and persist to KV when available. Never throws.
 export async function record404HitPersistent(
-  ctx: any,
+  ctx: SeoPluginContext,
   path: string,
   referrer: string | null = null,
 ): Promise<void> {
@@ -268,7 +293,7 @@ export async function record404HitPersistent(
 
 // Record a redirect hit on the matched rule and persist to KV when available.
 export async function recordRedirectHitPersistent(
-  ctx: any,
+  ctx: SeoPluginContext,
   rule: RedirectRule | null | undefined,
 ): Promise<void> {
   recordRedirectHit(rule);

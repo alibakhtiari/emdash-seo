@@ -1,4 +1,9 @@
-import type { SeoPluginOptions, RedirectRule } from "../../types.js";
+import type {
+  SeoHostRedirects,
+  SeoPluginContext,
+  SeoPluginOptions,
+  RedirectRule,
+} from "../../types.js";
 import { jsonResponse, parseRequestBody } from "./helpers.js";
 import { requireSeoCapFor } from "../../engine/auth.js";
 import {
@@ -9,21 +14,25 @@ import {
   toHostCreateInput,
 } from "./state.js";
 
-function hostWriteAccess(ctx: any): any | null {
+function hostWriteAccess(ctx: SeoPluginContext): SeoHostRedirects | null {
   const r = ctx?.redirects;
-  return r && typeof r.list === "function" ? r : null;
+  return r && !Array.isArray(r) && typeof r.list === "function" ? r : null;
 }
 
-function hitCountField(raw: any): { hitCount?: number } {
+function hitCountField(raw: Record<string, unknown>): { hitCount?: number } {
   const n = Number(raw?.hitCount);
   return Number.isFinite(n) && n >= 0 ? { hitCount: Math.floor(n) } : {};
 }
 
-function normalizeRule(raw: any): RedirectRule | null {
-  const pattern = (raw.pattern || raw.from || raw.source || "").trim();
-  const destination = (raw.destination || raw.to || raw.target || "").trim();
+function normalizeRule(raw: Record<string, unknown>): RedirectRule | null {
+  const pattern = String(raw.pattern || raw.from || raw.source || "").trim();
+  const destination = String(
+    raw.destination || raw.to || raw.target || "",
+  ).trim();
   if (!pattern || !destination) return null;
-  const comparison = raw.comparison || raw.matchType || "exact";
+  const comparison = String(
+    raw.comparison || raw.matchType || "exact",
+  ) as RedirectRule["comparison"];
   if (comparison === "regex") {
     try {
       new RegExp(pattern);
@@ -32,8 +41,9 @@ function normalizeRule(raw: any): RedirectRule | null {
     }
   }
   return {
-    id:
+    id: String(
       raw.id || `redir_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    ),
     pattern,
     from: pattern,
     destination,
@@ -41,7 +51,10 @@ function normalizeRule(raw: any): RedirectRule | null {
     comparison,
     matchType: comparison,
     statusCode: Number(raw.statusCode || raw.type || 301),
-    status: raw.status || (raw.enabled === false ? "inactive" : "active"),
+    status:
+      raw.status === "inactive" || raw.enabled === false
+        ? "inactive"
+        : "active",
     ...hitCountField(raw),
   };
 }
@@ -139,12 +152,15 @@ export function onSlugChange(
   };
 }
 
-function findRuleStore(ctx: any): RedirectRule[] {
+function findRuleStore(ctx: SeoPluginContext): RedirectRule[] {
   if (Array.isArray(ctx?.redirects)) return ctx.redirects;
   return v1RedirectRules;
 }
 
-function extractId(ctx: any, body: any): string | null {
+function extractId(
+  ctx: SeoPluginContext,
+  body: Record<string, unknown> | null | undefined,
+): string | null {
   if (body?.id) return String(body.id);
   const req = ctx?.request || ctx?.req;
   if (ctx?.params?.id) return String(ctx.params.id);
@@ -161,7 +177,7 @@ function extractId(ctx: any, body: any): string | null {
 }
 
 export async function handleV1Redirects(
-  ctx: any,
+  ctx: SeoPluginContext,
   _options: SeoPluginOptions,
 ): Promise<Response> {
   const req = ctx?.request || ctx?.req;
@@ -211,10 +227,13 @@ export async function handleV1Redirects(
   // POST: Create, CSV-import, or batch-import redirect rules
   if (method === "POST") {
     const body = await parseRequestBody(ctx);
-    let incomingRules: any[] = [];
+    let incomingRules: Record<string, unknown>[] = [];
 
     if (typeof body?.csv === "string") {
-      incomingRules = parseRedirectsCsv(body.csv);
+      incomingRules = parseRedirectsCsv(body.csv) as unknown as Record<
+        string,
+        unknown
+      >[];
     } else if (Array.isArray(body)) {
       incomingRules = body;
     } else if (Array.isArray(body?.rules)) {
@@ -235,7 +254,9 @@ export async function handleV1Redirects(
     for (const raw of incomingRules) {
       const rule = normalizeRule(raw);
       if (!rule) {
-        const pattern = (raw.pattern || raw.from || raw.source || "").trim();
+        const pattern = String(
+          raw.pattern || raw.from || raw.source || "",
+        ).trim();
         if ((raw.comparison || raw.matchType) === "regex" && pattern) {
           return jsonResponse(
             { error: `Invalid regex pattern: ${pattern}` },
@@ -263,11 +284,13 @@ export async function handleV1Redirects(
       for (const rule of createdRules) {
         try {
           const created = await host.create(toHostCreateInput(rule));
-          const info = (created as any)?.redirect ?? created;
+          const info =
+            ((created as Record<string, unknown>)?.redirect as
+              Record<string, unknown> | undefined) ?? created;
           const mapped = info?.id ? fromHostRedirect(info) : rule;
           written.push({
             ...mapped,
-            _rev: (created as any)?._rev,
+            _rev: (created as Record<string, unknown>)?._rev,
           } as RedirectRule);
         } catch {
           v1RedirectRules.unshift(rule);
@@ -319,7 +342,9 @@ export async function handleV1Redirects(
     ) {
       try {
         const current = await host.get(id);
-        const info = (current as any)?.redirect ?? current;
+        const info =
+          ((current as Record<string, unknown>)?.redirect as
+            Record<string, unknown> | undefined) ?? current;
         if (!info?.id)
           return jsonResponse({ error: `Redirect rule not found: ${id}` }, 404);
         const base = fromHostRedirect(info);
@@ -346,15 +371,17 @@ export async function handleV1Redirects(
         }
         const updated = await host.update(id, {
           ...toHostCreateInput(rule),
-          _rev: (current as any)?._rev,
+          _rev: (current as Record<string, unknown>)?._rev,
         });
-        const updatedInfo = (updated as any)?.redirect ?? updated;
+        const updatedInfo =
+          ((updated as Record<string, unknown>)?.redirect as
+            Record<string, unknown> | undefined) ?? updated;
         return jsonResponse({
           success: true,
           rule: {
             ...rule,
             ...(updatedInfo?.id ? fromHostRedirect(updatedInfo) : {}),
-            _rev: (updated as any)?._rev,
+            _rev: (updated as Record<string, unknown>)?._rev,
           },
         });
       } catch (err) {
@@ -389,10 +416,12 @@ export async function handleV1Redirects(
       );
     }
     if (
-      (rule as any).hitCount === undefined &&
-      (existing as any).hitCount !== undefined
+      (rule as RedirectRule & { hitCount?: number }).hitCount === undefined &&
+      (existing as RedirectRule & { hitCount?: number }).hitCount !== undefined
     ) {
-      (rule as any).hitCount = (existing as any).hitCount;
+      (rule as RedirectRule & { hitCount?: number }).hitCount = (
+        existing as RedirectRule & { hitCount?: number }
+      ).hitCount;
     }
     store[idx] = rule;
     try {
@@ -416,10 +445,16 @@ export async function handleV1Redirects(
     ) {
       try {
         const current = await host.get(id);
-        if (!(current as any)?.redirect && !(current as any)?.id) {
+        const currentRecord = current as Record<string, unknown> | null;
+        const redirectInfo =
+          (currentRecord?.redirect as Record<string, unknown> | undefined) ??
+          currentRecord;
+        if (!redirectInfo?.id) {
           return jsonResponse({ error: `Redirect rule not found: ${id}` }, 404);
         }
-        await host.delete(id, { _rev: (current as any)?._rev });
+        await host.delete(id, {
+          _rev: (current as Record<string, unknown>)?._rev,
+        });
         return jsonResponse({ success: true, removed: { id } });
       } catch (err) {
         if (err instanceof Error && /not found/i.test(err.message)) {

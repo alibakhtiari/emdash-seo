@@ -1,5 +1,16 @@
-import type { SeoPluginOptions, EntrySeoMetadata } from "../../types.js";
+import type {
+  SeoContentEntry,
+  SeoPluginContext,
+  SeoPluginOptions,
+  EntrySeoMetadata,
+} from "../../types.js";
 import { handlePageMetadata } from "../../engine/metadata-handler.js";
+import {
+  compilePrecomputedHead,
+  compilePrecomputedSchemaGraph,
+  computeContentHash,
+} from "../../engine/head-compiler.js";
+import { purgeProtocolCache } from "../../engine/protocol-cache.js";
 import {
   jsonResponse,
   extractMetaParams,
@@ -8,9 +19,15 @@ import {
 import { requireSeoCapFor } from "../../engine/auth.js";
 
 export async function handleSeoMetaGet(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "meta");
+  if (denied)
+    return jsonResponse(
+      { error: "Forbidden: seo:manage capability required." },
+      denied.status,
+    );
   const { collection, id } = extractMetaParams(ctx);
 
   if (!collection || !id) {
@@ -20,32 +37,34 @@ export async function handleSeoMetaGet(
     );
   }
 
-  let entry: any = null;
+  let entry: SeoContentEntry | null = null;
 
   if (ctx?.content?.get) {
     try {
-      entry = await ctx.content.get(collection, id);
+      entry = (await ctx.content.get(collection, id)) ?? null;
     } catch {
       // Ignore error, treat as not found
     }
   } else if (Array.isArray(ctx?.entries)) {
-    entry = ctx.entries.find(
-      (e: any) =>
-        (e.id === id || e._id === id) &&
-        (!e.collection || e.collection === collection),
-    );
+    entry =
+      ctx.entries.find(
+        (e: SeoContentEntry) =>
+          (e.id === id || e._id === id) &&
+          (!e.collection || e.collection === collection),
+      ) ?? null;
   }
 
   if (!entry) {
     return jsonResponse({ error: `Entry not found: ${collection}/${id}` }, 404);
   }
 
-  const rawSeo: EntrySeoMetadata = entry.data?.seo ||
-    entry.seo || {
-      focusKeywords: [],
-      noIndex: false,
-      noFollow: false,
-    };
+  const rawSeo: EntrySeoMetadata = {
+    focusKeywords: [],
+    noIndex: false,
+    noFollow: false,
+    ...(entry.seo || {}),
+    ...(entry.data?.seo || {}),
+  };
 
   const slug = entry.slug || entry.data?.slug || id;
   const siteUrl = options.siteUrl.replace(/\/+$/, "");
@@ -74,7 +93,11 @@ export async function handleSeoMetaGet(
         articleMeta: {
           publishedTime: entry.createdAt || entry.publishedAt,
           modifiedTime: entry.updatedAt,
-          author: entry.data?.author || entry.author,
+          author:
+            typeof (entry.data?.author || entry.author) === "string"
+              ? ((entry.data?.author || entry.author) as string)
+              : (entry.data?.author as { name?: string } | undefined)?.name ||
+                (entry.author as { name?: string } | undefined)?.name,
         },
       },
     },
@@ -82,7 +105,8 @@ export async function handleSeoMetaGet(
     options,
   );
 
-  const jsonLdContrib = contributions.find((c) => c.kind === "jsonld") as any;
+  const jsonLdContrib = contributions.find((c) => c.kind === "jsonld") as
+    { graph?: Record<string, unknown> } | undefined;
 
   return jsonResponse({
     success: true,
@@ -110,7 +134,7 @@ const MAX_BULK_ENTRIES = 100;
  * Capped at 100 entries. Reuses handleSeoMetaPut per entry.
  */
 export async function handleSeoMetaPatch(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   const denied = await requireSeoCapFor(ctx, "meta");
@@ -169,7 +193,10 @@ export async function handleSeoMetaPatch(
         { ...ctx, params: { collection, id }, input: { seo: seoPatch } },
         options,
       );
-      const json: any = await res.json();
+      const json = (await res.json()) as {
+        error?: string;
+        seo?: EntrySeoMetadata;
+      };
       if (res.status >= 400) {
         results.push({
           collection,
@@ -194,7 +221,7 @@ export async function handleSeoMetaPatch(
 }
 
 export async function handleSeoMetaPut(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   const denied = await requireSeoCapFor(ctx, "meta");
@@ -213,21 +240,33 @@ export async function handleSeoMetaPut(
   }
 
   const body = await parseRequestBody(ctx);
-  const newSeoPatch = body.seo !== undefined ? body.seo : body;
+  const rawPatch = body.seo !== undefined ? body.seo : body;
+  const patchRecord: Record<string, unknown> =
+    rawPatch && typeof rawPatch === "object"
+      ? (rawPatch as Record<string, unknown>)
+      : {};
+  const {
+    _cachedHead: _dropHead,
+    _cachedSchemaGraph: _dropGraph,
+    _cachedAt: _dropAt,
+    _cachedHash: _dropHash,
+    ...newSeoPatch
+  } = patchRecord;
 
-  let entry: any = null;
+  let entry: SeoContentEntry | null = null;
   if (ctx?.content?.get) {
     try {
-      entry = await ctx.content.get(collection, id);
+      entry = (await ctx.content.get(collection, id)) ?? null;
     } catch {
       // Ignore
     }
   } else if (Array.isArray(ctx?.entries)) {
-    entry = ctx.entries.find(
-      (e: any) =>
-        (e.id === id || e._id === id) &&
-        (!e.collection || e.collection === collection),
-    );
+    entry =
+      ctx.entries.find(
+        (e: SeoContentEntry) =>
+          (e.id === id || e._id === id) &&
+          (!e.collection || e.collection === collection),
+      ) ?? null;
   }
 
   if (!entry && !ctx?.allowCreate) {
@@ -235,45 +274,84 @@ export async function handleSeoMetaPut(
   }
 
   const existingData = entry?.data || {};
-  const currentSeo = existingData.seo ||
-    entry?.seo || {
-      focusKeywords: [],
-      noIndex: false,
-      noFollow: false,
-    };
+  const currentSeo: EntrySeoMetadata = {
+    focusKeywords: [],
+    noIndex: false,
+    noFollow: false,
+    ...(entry?.seo || {}),
+    ...(existingData.seo || {}),
+  };
 
   const updatedSeo: EntrySeoMetadata = {
     ...currentSeo,
-    ...newSeoPatch,
+    ...(newSeoPatch as Partial<EntrySeoMetadata>),
   };
 
-  const updatedData = {
+  const updatedData: NonNullable<SeoContentEntry["data"]> = {
     ...existingData,
-    seo: updatedSeo,
+    seo: updatedSeo as Partial<EntrySeoMetadata> & Record<string, unknown>,
   };
 
-  let updatedEntry: any = {
+  let updatedEntry: SeoContentEntry = {
     ...(entry || { id, collection }),
+    collection,
     data: updatedData,
     updatedAt: new Date().toISOString(),
   };
 
+  // Recompute precomputed edge caches so API meta updates are never shadowed by stale HTML
+  const bodyContent =
+    typeof updatedData.content === "string"
+      ? updatedData.content
+      : JSON.stringify(updatedData.content || "");
+  updatedSeo._cachedHead = compilePrecomputedHead(updatedEntry, options);
+  updatedSeo._cachedSchemaGraph = compilePrecomputedSchemaGraph(
+    updatedEntry,
+    options,
+  );
+  updatedSeo._cachedAt = new Date().toISOString();
+  updatedSeo._cachedHash = computeContentHash(bodyContent);
+
   if (ctx?.content?.update) {
+    // Sync core fields to EmDash 1.8.0 _emdash_seo table when supported by the collection.
+    const coreSeo: Record<string, unknown> = {};
+    if (updatedSeo.metaTitle !== undefined)
+      coreSeo.title = updatedSeo.metaTitle;
+    if (updatedSeo.metaDescription !== undefined)
+      coreSeo.description = updatedSeo.metaDescription;
+    if (updatedSeo.ogImage !== undefined) coreSeo.image = updatedSeo.ogImage;
+    if (updatedSeo.canonicalUrl !== undefined)
+      coreSeo.canonical = updatedSeo.canonicalUrl;
+    if (updatedSeo.noIndex !== undefined)
+      coreSeo.noIndex = Boolean(updatedSeo.noIndex);
+
     try {
-      updatedEntry = await ctx.content.update(collection, id, {
-        data: updatedData,
-      });
+      updatedEntry = await ctx.content.update(
+        collection,
+        id,
+        Object.keys(coreSeo).length > 0
+          ? { data: updatedData, seo: coreSeo }
+          : { data: updatedData },
+      );
     } catch {
-      // Fallback to local updatedEntry
+      // Collection may have hasSeo: false — retry with data-only patch
+      try {
+        updatedEntry = await ctx.content.update(collection, id, {
+          data: updatedData,
+        });
+      } catch {
+        // Fallback to local updatedEntry
+      }
     }
   } else if (Array.isArray(ctx?.entries)) {
-    const idx = ctx.entries.indexOf(entry);
+    const idx = entry ? ctx.entries.indexOf(entry) : -1;
     if (idx !== -1) {
       ctx.entries[idx] = updatedEntry;
     } else {
       ctx.entries.push(updatedEntry);
     }
   }
+  await purgeProtocolCache(ctx);
 
   const slug = updatedEntry.slug || updatedEntry.data?.slug || id;
   const siteUrl = options.siteUrl.replace(/\/+$/, "");
@@ -303,7 +381,13 @@ export async function handleSeoMetaPut(
         articleMeta: {
           publishedTime: updatedEntry.createdAt || updatedEntry.publishedAt,
           modifiedTime: updatedEntry.updatedAt,
-          author: updatedEntry.data?.author || updatedEntry.author,
+          author:
+            typeof (updatedEntry.data?.author || updatedEntry.author) ===
+            "string"
+              ? ((updatedEntry.data?.author || updatedEntry.author) as string)
+              : (updatedEntry.data?.author as { name?: string } | undefined)
+                  ?.name ||
+                (updatedEntry.author as { name?: string } | undefined)?.name,
         },
       },
     },
@@ -311,7 +395,8 @@ export async function handleSeoMetaPut(
     options,
   );
 
-  const jsonLdContrib = contributions.find((c) => c.kind === "jsonld") as any;
+  const jsonLdContrib = contributions.find((c) => c.kind === "jsonld") as
+    { graph?: Record<string, unknown> } | undefined;
 
   return jsonResponse({
     success: true,

@@ -1,9 +1,14 @@
-import type { SeoPluginOptions, AuditSnapshot } from "../../types.js";
+import type {
+  SeoPluginContext,
+  SeoPluginOptions,
+  AuditSnapshot,
+} from "../../types.js";
 import {
   runSitewideAudit,
   type AuditEntryInput,
 } from "../../engine/audit-runner.js";
 import { jsonResponse, parseRequestBody } from "./helpers.js";
+import { requireSeoCapFor } from "../../engine/auth.js";
 import {
   latestV1AuditSnapshot,
   setLatestV1AuditSnapshot,
@@ -12,16 +17,22 @@ import {
 } from "./state.js";
 
 export async function handleV1AuditRun(
-  ctx: any,
+  ctx: SeoPluginContext,
   _options: SeoPluginOptions,
 ): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "audit");
+  if (denied)
+    return jsonResponse(
+      { error: "Forbidden: seo:manage capability required." },
+      denied.status,
+    );
   let entries: AuditEntryInput[] = [];
   const body = await parseRequestBody(ctx);
 
   if (Array.isArray(body?.entries) && body.entries.length > 0) {
     entries = body.entries;
   } else if (Array.isArray(ctx?.entries) && ctx.entries.length > 0) {
-    entries = ctx.entries;
+    entries = ctx.entries as AuditEntryInput[];
   } else if (ctx?.content?.list) {
     for (const col of ["posts", "services", "pages"]) {
       let cursor: string | undefined;
@@ -39,10 +50,15 @@ export async function handleV1AuditRun(
           for (const item of items) {
             if (entries.length >= 2000) break;
             entries.push({
-              id: item.id,
+              id: item.id || "",
               slug: item.slug || item.data?.slug || "",
               title: item.title || item.data?.title || "",
-              content: item.content || item.data?.content || "",
+              content:
+                typeof item.content === "string"
+                  ? item.content
+                  : typeof item.data?.content === "string"
+                    ? item.data.content
+                    : "",
               metaTitle: item.data?.seo?.metaTitle || item.metaTitle,
               metaDescription:
                 item.data?.seo?.metaDescription || item.metaDescription,
@@ -109,9 +125,15 @@ export async function handleV1AuditRun(
 }
 
 export async function handleV1AuditLatest(
-  ctx: any,
+  ctx: SeoPluginContext,
   _options: SeoPluginOptions,
 ): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "audit");
+  if (denied)
+    return jsonResponse(
+      { error: "Forbidden: seo:manage capability required." },
+      denied.status,
+    );
   let audit = latestV1AuditSnapshot;
 
   if (!audit && ctx?.kv?.get) {

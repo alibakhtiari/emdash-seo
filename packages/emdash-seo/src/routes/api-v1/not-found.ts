@@ -1,12 +1,19 @@
-import type { SeoPluginOptions } from "../../types.js";
+import type { SeoPluginContext, SeoPluginOptions } from "../../types.js";
 import type { NotFoundEntry } from "./types.js";
 import { jsonResponse } from "./helpers.js";
 import { load404Logs } from "./state.js";
+import { requireSeoCapFor } from "../../engine/auth.js";
 
 export async function handleV1404s(
-  ctx: any,
+  ctx: SeoPluginContext,
   _options: SeoPluginOptions,
 ): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "redirects");
+  if (denied)
+    return jsonResponse(
+      { error: "Forbidden: seo:manage capability required." },
+      denied.status,
+    );
   const req = ctx?.request || ctx?.req;
   const url = req?.url ? new URL(req.url, "http://localhost") : null;
   const limit = Math.max(

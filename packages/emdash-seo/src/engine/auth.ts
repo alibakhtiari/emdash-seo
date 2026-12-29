@@ -1,3 +1,4 @@
+import type { SeoPluginContext } from "../types.js";
 /**
  * In-handler SEO capability guard.
  * Route-level `permission: 'seo:manage'` (stamped in index.ts createPlugin)
@@ -8,8 +9,45 @@
  *   const denied = requireSeoCap(ctx);
  *   if (denied) return denied;
  */
-export function hasSeoRole(role?: string | null): boolean {
-  return role === "admin" || role === "editor";
+export type SeoRoleInput = string | number | null | undefined;
+
+/**
+ * Valid `@emdash-cms/auth` Permissions mapped per SEO module.
+ * EmDash 1.8.0 validates `routeMeta.permission` against `Permissions` and
+ * returns 500 INVALID_PLUGIN_ROUTE for unregistered strings like `"seo:manage"`.
+ */
+export const SEO_MODULE_PERMISSIONS = {
+  settings: "settings:manage",
+  redirects: "redirects:manage",
+  audit: "content:edit_any",
+  meta: "content:edit_any",
+  indexnow: "content:edit_any",
+  links: "content:edit_any",
+} as const;
+
+export type SeoHostPermission =
+  (typeof SEO_MODULE_PERMISSIONS)[keyof typeof SEO_MODULE_PERMISSIONS];
+
+/**
+ * Normalize EmDash 1.8.0 numeric `RoleLevel` (50=Admin, 40=Editor, 30=Author,
+ * 20=Contributor, 10=Subscriber) and legacy string roles into canonical names.
+ */
+export function normalizeRole(role?: SeoRoleInput): string | null | undefined {
+  if (role === undefined || role === null) return role;
+  if (typeof role === "number") {
+    if (!Number.isFinite(role)) return null;
+    if (role >= 50) return "admin";
+    if (role >= 40) return "editor";
+    if (role >= 30) return "author";
+    if (role >= 20) return "contributor";
+    return "subscriber";
+  }
+  return typeof role === "string" ? role : null;
+}
+
+export function hasSeoRole(role?: SeoRoleInput): boolean {
+  const norm = normalizeRole(role);
+  return norm === "admin" || norm === "editor";
 }
 
 export type SeoManageModule =
@@ -20,21 +58,22 @@ export type SeoManageModule =
  * admins manage everything; editors manage everything except settings.
  */
 export function canManageModule(
-  role?: string | null,
+  role?: SeoRoleInput,
   module?: SeoManageModule,
 ): boolean {
-  if (role === "admin") return true;
-  if (role === "editor") return module !== "settings";
+  const norm = normalizeRole(role);
+  if (norm === "admin") return true;
+  if (norm === "editor") return module !== "settings";
   return false;
 }
 
-function ctxRole(ctx: any): string | null | undefined {
+function ctxRole(ctx: SeoPluginContext): string | null | undefined {
   const c = ctx?.user?.role ?? ctx?.actor?.role ?? ctx?.role ?? ctx?.auth?.role;
-  return typeof c === "string" ? c : c === null ? null : undefined;
+  return normalizeRole(c as SeoRoleInput);
 }
 
 export function requireSeoCap(
-  ctx: any,
+  ctx: SeoPluginContext,
 ): { status: number; body: string } | null {
   const role = ctxRole(ctx);
   if (role === undefined) return null;
@@ -42,7 +81,7 @@ export function requireSeoCap(
   return {
     status: 403,
     body: JSON.stringify({
-      error: "Forbidden: seo:manage capability required.",
+      error: "Forbidden: admin or editor role required.",
     }),
   };
 }
@@ -54,7 +93,9 @@ export type RoleCapsMap = Record<
   Partial<Record<SeoManageModule, boolean>>
 >;
 
-async function readRoleCaps(ctx: any): Promise<RoleCapsMap | null> {
+async function readRoleCaps(
+  ctx: SeoPluginContext,
+): Promise<RoleCapsMap | null> {
   try {
     let raw: unknown = null;
     if (ctx?.settings?.get) raw = await ctx.settings.get(ROLE_CAPS_KEY);
@@ -74,7 +115,7 @@ async function readRoleCaps(ctx: any): Promise<RoleCapsMap | null> {
  * canManageModule() when nothing is stored. Usage mirrors requireSeoCap.
  */
 export async function requireSeoCapFor(
-  ctx: any,
+  ctx: SeoPluginContext,
   module: SeoManageModule,
 ): Promise<{ status: number; body: string } | null> {
   const role = ctxRole(ctx);

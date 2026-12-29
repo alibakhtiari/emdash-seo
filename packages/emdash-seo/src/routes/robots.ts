@@ -1,4 +1,4 @@
-import type { SeoPluginOptions } from "../types.js";
+import type { SeoPluginContext, SeoPluginOptions } from "../types.js";
 import { cachedProtocol } from "../engine/protocol-cache.js";
 
 /** Citation-indexing search crawlers: safe to allow for AI visibility. */
@@ -63,7 +63,9 @@ function knobsFromOptions(options: SeoPluginOptions): RobotsKnobs {
   };
 }
 
-async function knobsFromSettings(ctx: any): Promise<Partial<RobotsKnobs>> {
+async function knobsFromSettings(
+  ctx: SeoPluginContext,
+): Promise<Partial<RobotsKnobs>> {
   const out: Partial<RobotsKnobs> = {};
   try {
     const get = async (key: string): Promise<string | undefined> => {
@@ -163,7 +165,10 @@ export function buildRobotsTxt(
   return `${lines.join("\n")}\n`;
 }
 
-export function renderRobots(_ctx: any, options: SeoPluginOptions): Response {
+export function renderRobots(
+  _ctx: SeoPluginContext,
+  options: SeoPluginOptions,
+): Response {
   return new Response(buildRobotsTxt(options), {
     status: 200,
     headers: {
@@ -175,7 +180,7 @@ export function renderRobots(_ctx: any, options: SeoPluginOptions): Response {
 
 /** Settings-driven variant: merges seo_settings custom rules over option knobs. */
 export async function renderRobotsAsync(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   return cachedProtocol(ctx, "seo:cache:robots.txt", async () => {

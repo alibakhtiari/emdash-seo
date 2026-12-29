@@ -2,14 +2,17 @@ import {
   runSitewideAudit,
   type AuditEntryInput,
 } from "../engine/audit-runner.js";
-import type { AuditSnapshot } from "../types.js";
+import { requireSeoCapFor } from "../engine/auth.js";
+import type { AuditSnapshot, SeoPluginContext } from "../types.js";
 
 let latestAudit: AuditSnapshot | null = null;
 
 const AUDIT_COLLECTIONS = ["posts", "services", "pages"];
 const MAX_AUDIT_ENTRIES = 2000;
 
-async function collectEntries(ctx: any): Promise<AuditEntryInput[] | null> {
+async function collectEntries(
+  ctx: SeoPluginContext,
+): Promise<AuditEntryInput[] | null> {
   if (Array.isArray(ctx?.entries) && ctx.entries.length > 0) {
     return ctx.entries as AuditEntryInput[];
   }
@@ -28,10 +31,15 @@ async function collectEntries(ctx: any): Promise<AuditEntryInput[] | null> {
         for (const item of page.items) {
           if (entries.length >= MAX_AUDIT_ENTRIES) break;
           entries.push({
-            id: item.id,
+            id: item.id || "",
             slug: item.slug || item.data?.slug || "",
             title: item.title || item.data?.title || "",
-            content: item.content || item.data?.content || "",
+            content:
+              typeof item.content === "string"
+                ? item.content
+                : typeof item.data?.content === "string"
+                  ? item.data.content
+                  : "",
             metaTitle: item.data?.seo?.metaTitle || item.metaTitle,
             metaDescription:
               item.data?.seo?.metaDescription || item.metaDescription,
@@ -65,7 +73,14 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
-export async function handleRunAudit(ctx: any): Promise<Response> {
+export async function handleRunAudit(ctx: SeoPluginContext): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "audit");
+  if (denied) {
+    return json(
+      { error: "Forbidden: seo:manage capability required." },
+      denied.status,
+    );
+  }
   const entries = await collectEntries(ctx);
   if (!entries) {
     return json({ success: false, error: "not wired" }, 501);
@@ -76,6 +91,13 @@ export async function handleRunAudit(ctx: any): Promise<Response> {
   return json({ success: true, audit: latestAudit });
 }
 
-export async function handleGetAudit(_ctx: any): Promise<Response> {
+export async function handleGetAudit(ctx: SeoPluginContext): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "audit");
+  if (denied) {
+    return json(
+      { error: "Forbidden: seo:manage capability required." },
+      denied.status,
+    );
+  }
   return json({ success: true, audit: latestAudit });
 }

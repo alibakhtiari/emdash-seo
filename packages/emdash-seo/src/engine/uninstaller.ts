@@ -6,6 +6,8 @@
  * Fulfills the strict "Zero Database Clutter" architectural principle.
  */
 
+import type { SeoHookEvent, SeoPluginContext } from "../types.js";
+
 export interface UninstallResult {
   droppedTables: string[];
   purgedKvKeys: number;
@@ -13,9 +15,12 @@ export interface UninstallResult {
 }
 
 export async function handlePluginUninstall(
-  _event?: any,
-  ctx?: any,
+  event?: SeoHookEvent,
+  ctx?: SeoPluginContext,
 ): Promise<UninstallResult> {
+  if (event?.deleteData === false) {
+    return { droppedTables: [], purgedKvKeys: 0, ok: true };
+  }
   const tables = [
     "seo_link_graph",
     "seo_404_logs",
@@ -25,16 +30,17 @@ export async function handlePluginUninstall(
   const dropped: string[] = [];
   let purgedKvKeys = 0;
 
-  if (ctx?.db) {
-    if (typeof ctx.db.batch === "function") {
+  const db = ctx?.db;
+  if (db) {
+    if (typeof db.batch === "function") {
       const stmts = tables.map((t) =>
-        ctx.db.prepare(`DROP TABLE IF EXISTS ${t};`),
+        db.prepare?.(`DROP TABLE IF EXISTS ${t};`),
       );
-      await ctx.db.batch(stmts);
+      await db.batch(stmts);
       dropped.push(...tables);
-    } else if (typeof ctx.db.prepare === "function") {
+    } else if (typeof db.prepare === "function") {
       for (const t of tables) {
-        await ctx.db.prepare(`DROP TABLE IF EXISTS ${t};`).run();
+        await db.prepare?.(`DROP TABLE IF EXISTS ${t};`)?.run?.();
         dropped.push(t);
       }
     }
@@ -46,7 +52,9 @@ export async function handlePluginUninstall(
         typeof ctx.kv.list === "function" &&
         typeof ctx.kv.delete === "function"
       ) {
-        const res = await ctx.kv.list({ prefix: "settings:" });
+        const res = (await ctx.kv.list({ prefix: "settings:" })) as
+          | Array<string | { name?: string; key?: string }>
+          | { keys?: Array<string | { name?: string; key?: string }> };
         const keys = Array.isArray(res) ? res : res?.keys || [];
         for (const item of keys) {
           const keyName =

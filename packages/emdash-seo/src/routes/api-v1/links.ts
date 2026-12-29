@@ -1,22 +1,33 @@
-import type { SeoPluginOptions } from "../../types.js";
+import type {
+  SeoContentEntry,
+  SeoPluginContext,
+  SeoPluginOptions,
+} from "../../types.js";
 import {
   findInternalLinkOpportunities,
   type SuggestLinkTarget,
   type LinkOpportunity,
 } from "../../engine/link-analyzer.js";
 import { jsonResponse, extractOpportunityId } from "./helpers.js";
+import { requireSeoCapFor } from "../../engine/auth.js";
 
 export async function handleLinkOpportunities(
-  ctx: any,
+  ctx: SeoPluginContext,
   _options: SeoPluginOptions,
 ): Promise<Response> {
+  const denied = await requireSeoCapFor(ctx, "links");
+  if (denied)
+    return jsonResponse(
+      { error: "Forbidden: seo:manage capability required." },
+      denied.status,
+    );
   const id = extractOpportunityId(ctx);
 
   if (!id) {
     return jsonResponse({ error: "Missing required route parameter: id" }, 400);
   }
 
-  let currentEntry: any = ctx?.currentEntry || null;
+  let currentEntry: SeoContentEntry | null = ctx?.currentEntry || null;
   const candidates: SuggestLinkTarget[] = ctx?.candidates
     ? [...ctx.candidates]
     : [];
@@ -29,7 +40,7 @@ export async function handleLinkOpportunities(
 
     for (const c of colsToTry) {
       try {
-        const found = await ctx.content.get(c, id);
+        const found = await ctx.content?.get?.(c, id);
         if (found) {
           currentEntry = found;
           break;
@@ -39,7 +50,9 @@ export async function handleLinkOpportunities(
       }
     }
   } else if (!currentEntry && Array.isArray(ctx?.entries)) {
-    currentEntry = ctx.entries.find((e: any) => e.id === id || e._id === id);
+    currentEntry =
+      ctx.entries.find((e: SeoContentEntry) => e.id === id || e._id === id) ??
+      null;
   }
 
   if (candidates.length === 0) {
@@ -54,7 +67,7 @@ export async function handleLinkOpportunities(
             for (const item of listRes.items) {
               if (item.id === id) continue;
               candidates.push({
-                id: item.id,
+                id: item.id || item._id || "",
                 collection: col,
                 title: item.title || item.data?.title || "",
                 slug: item.slug || item.data?.slug || "",
@@ -71,7 +84,7 @@ export async function handleLinkOpportunities(
       for (const item of ctx.entries) {
         if (item.id === id) continue;
         candidates.push({
-          id: item.id,
+          id: item.id || item._id || "",
           collection: item.collection || "posts",
           title: item.title || item.data?.title || "",
           slug: item.slug || item.data?.slug || "",
@@ -86,11 +99,12 @@ export async function handleLinkOpportunities(
     return jsonResponse({ error: `Entry not found: ${id}` }, 404);
   }
 
-  const contentText =
+  const contentText = String(
     currentEntry.content ||
-    currentEntry.data?.content ||
-    currentEntry.contentHtml ||
-    "";
+      currentEntry.data?.content ||
+      currentEntry.contentHtml ||
+      "",
+  );
 
   const opportunities: LinkOpportunity[] = findInternalLinkOpportunities(
     contentText,

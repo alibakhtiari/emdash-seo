@@ -5,13 +5,17 @@
  * Sub-millisecond execution, zero runtime dependencies.
  */
 
-import type { SeoPluginOptions } from "../types.js";
+import type {
+  SeoHookEvent,
+  SeoPluginContext,
+  SeoPluginOptions,
+} from "../types.js";
 
 export const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";
 export const KEY_KV = "indexnow:key";
 export const LOG_KV = "seo:indexnow:log";
 
-export async function persistIndexNowLog(ctx: any): Promise<void> {
+export async function persistIndexNowLog(ctx: SeoPluginContext): Promise<void> {
   try {
     await ctx?.kv?.set?.(LOG_KV, getIndexNowLog());
   } catch {
@@ -19,7 +23,9 @@ export async function persistIndexNowLog(ctx: any): Promise<void> {
   }
 }
 
-export async function loadIndexNowLog(ctx: any): Promise<IndexNowLogEntry[]> {
+export async function loadIndexNowLog(
+  ctx: SeoPluginContext,
+): Promise<IndexNowLogEntry[]> {
   try {
     const raw = await ctx?.kv?.get?.(LOG_KV);
     const items = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -72,7 +78,7 @@ export function urlMapKey(collection: string, id: string): string {
  * Single disabled-by-default flag honoring both the modular and legacy option.
  */
 export function isIndexNowEnabled(options: SeoPluginOptions): boolean {
-  return options.modules?.indexNow ?? options.enableIndexNow ?? false;
+  return Boolean(options.modules?.indexNow || options.enableIndexNow);
 }
 
 export interface IndexNowLogEntry {
@@ -106,8 +112,8 @@ export function clearIndexNowLog(): void {
  */
 export async function getOrCreateIndexNowKey(
   kv?: {
-    get(key: string): Promise<any>;
-    set(key: string, val: any): Promise<any>;
+    get(key: string): Promise<unknown>;
+    set(key: string, val: unknown): Promise<unknown>;
   },
   configuredKey?: string,
 ): Promise<string> {
@@ -155,7 +161,7 @@ export async function submitToIndexNow(params: {
     return { ok: true, status: 200, message: "No URLs provided", urls: [] };
   }
 
-  const payload: Record<string, any> = {
+  const payload: Record<string, unknown> = {
     host,
     key,
     urlList: urls,
@@ -192,11 +198,14 @@ export async function submitToIndexNow(params: {
       message: result.message,
     });
     return result;
-  } catch (error: any) {
+  } catch (error: unknown) {
     const result: IndexNowSubmissionResult = {
       ok: false,
       status: 0,
-      message: error?.message || "Network error during IndexNow submission",
+      message:
+        error instanceof Error && error.message
+          ? error.message
+          : "Network error during IndexNow submission",
       urls,
     };
     recordIndexNowSubmission({
@@ -270,8 +279,8 @@ export function buildContentUrl(
  * Pings IndexNow when content is live, with a 60-second debounce.
  */
 export async function handleIndexNowPublished(
-  event: any,
-  ctx: any,
+  event: SeoHookEvent,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<void> {
   if (!isIndexNowEnabled(options)) return;
@@ -285,7 +294,11 @@ export async function handleIndexNowPublished(
   const slug = content?.slug || content?.data?.slug;
   if (!slug) return;
 
-  const url = buildContentUrl(options.siteUrl, slug, collection);
+  const url = buildContentUrl(
+    options.siteUrl,
+    String(slug),
+    String(collection || ""),
+  );
   const id = content?.id || content?.data?.id;
 
   // 1. Cache id -> url map in KV so permanent deletion can resolve the URL
@@ -321,7 +334,12 @@ export async function handleIndexNowPublished(
   }
 
   const key = await getOrCreateIndexNowKey(ctx?.kv, options.indexnowKey);
-  const result = await submitToIndexNow({ host, key, urls: [url] });
+  const result = await submitToIndexNow({
+    host,
+    key,
+    urls: [url],
+    fetchFn: ctx?.http?.fetch ?? fetch,
+  });
   await persistIndexNowLog(ctx);
 
   if (ctx?.log) {
@@ -342,8 +360,8 @@ export async function handleIndexNowPublished(
  * Pings IndexNow with the now-unlisted URL so engines recrawl and update index.
  */
 export async function handleIndexNowTransition(
-  event: any,
-  ctx: any,
+  event: SeoHookEvent,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<void> {
   if (!isIndexNowEnabled(options)) return;
@@ -353,7 +371,11 @@ export async function handleIndexNowTransition(
   const slug = content?.slug || content?.data?.slug;
   if (!slug) return;
 
-  const url = buildContentUrl(options.siteUrl, slug, collection);
+  const url = buildContentUrl(
+    options.siteUrl,
+    String(slug),
+    String(collection || ""),
+  );
   let host: string;
   try {
     host = new URL(options.siteUrl).hostname;
@@ -362,7 +384,12 @@ export async function handleIndexNowTransition(
   }
 
   const key = await getOrCreateIndexNowKey(ctx?.kv, options.indexnowKey);
-  await submitToIndexNow({ host, key, urls: [url] });
+  await submitToIndexNow({
+    host,
+    key,
+    urls: [url],
+    fetchFn: ctx?.http?.fetch ?? fetch,
+  });
   await persistIndexNowLog(ctx);
 }
 
@@ -371,8 +398,8 @@ export async function handleIndexNowTransition(
  * Uses cached URL map to ping IndexNow when an item is permanently deleted.
  */
 export async function handleIndexNowDelete(
-  event: any,
-  ctx: any,
+  event: SeoHookEvent,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<void> {
   if (!isIndexNowEnabled(options)) return;
@@ -395,12 +422,17 @@ export async function handleIndexNowDelete(
     }
 
     const key = await getOrCreateIndexNowKey(ctx.kv, options.indexnowKey);
-    await submitToIndexNow({ host, key, urls: [url] });
+    await submitToIndexNow({
+      host,
+      key,
+      urls: [url],
+      fetchFn: ctx?.http?.fetch ?? fetch,
+    });
     await persistIndexNowLog(ctx);
 
     // Clean up tombstone & ping cache
-    await ctx.kv.delete(mapKey);
-    await ctx.kv.delete(`${LASTPING_PREFIX}${url}`);
+    await ctx.kv?.delete?.(mapKey);
+    await ctx.kv?.delete?.(`${LASTPING_PREFIX}${url}`);
   } catch {
     // Ignore cleanup error
   }

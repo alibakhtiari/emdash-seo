@@ -4,10 +4,11 @@
  * Dynamically queries published content across all collections or falls back to curated overview.
  */
 
-import type { SeoPluginOptions } from "../types.js";
+import type { SeoPluginContext, SeoPluginOptions } from "../types.js";
 import { buildPageUrl } from "../engine/urls.js";
 import { cachedProtocol } from "../engine/protocol-cache.js";
 import { cleanHtmlStructure } from "../engine/geo-aeo-analyzer.js";
+import { resolveCollections } from "./collection-resolver.js";
 
 export interface LlmsTxtEntry {
   title: string;
@@ -52,7 +53,7 @@ export function buildLlmsTxt(opts: LlmsTxtBuildOptions): string {
  * Dynamically generate llms.txt body from published collections.
  */
 export async function generateLlmsTxtBody(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<string> {
   const siteUrl = options.siteUrl.replace(/\/+$/, "");
@@ -65,35 +66,7 @@ export async function generateLlmsTxtBody(
 
   if (ctx?.content) {
     try {
-      let collections: Array<{
-        slug: string;
-        label?: string;
-        urlPattern?: string;
-      }> = [];
-
-      try {
-        const { SchemaRegistry } = await import("emdash");
-        const { getDb } = await import("emdash/runtime");
-        const db = await getDb?.();
-        if (db) {
-          const registry = new SchemaRegistry(db);
-          collections = await registry.listCollections();
-        }
-      } catch {
-        // Fall back
-      }
-
-      if (!collections || collections.length === 0) {
-        collections = [
-          {
-            slug: "services",
-            label: "Services",
-            urlPattern: "/services/{slug}",
-          },
-          { slug: "posts", label: "Articles", urlPattern: "/posts/{slug}" },
-          { slug: "pages", label: "Pages", urlPattern: "/{slug}" },
-        ];
-      }
+      const collections = await resolveCollections(ctx, true);
 
       const cfg = {
         locales: ["en"],
@@ -122,7 +95,7 @@ export async function generateLlmsTxtBody(
         let cursor: string | undefined;
 
         do {
-          const page = await ctx.content.list(col.slug, {
+          const page = await ctx.content?.list?.(col.slug, {
             limit: 100,
             cursor,
             where: { status: "published" },
@@ -131,7 +104,14 @@ export async function generateLlmsTxtBody(
           if (!page || !page.items) break;
 
           for (const item of page.items) {
-            if (!item.slug) continue;
+            if (!item.slug || /^(_emdash|api)(\/|$)/.test(item.slug)) continue;
+            const data = (item.data || {}) as Record<string, unknown>;
+            if (
+              (data.seo as { noIndex?: boolean } | undefined)?.noIndex ===
+                true ||
+              data.noIndex === true
+            )
+              continue;
             const locale = item.locale || cfg.defaultLocale;
             const url = buildPageUrl({
               locale,
@@ -143,7 +123,6 @@ export async function generateLlmsTxtBody(
 
             if (!url) continue;
 
-            const data = (item.data || {}) as Record<string, unknown>;
             const title =
               (typeof data.title === "string" && data.title) ||
               (typeof data.name === "string" && data.name) ||
@@ -219,7 +198,10 @@ export async function generateLlmsTxtBody(
   return buildLlmsTxt({ siteName, siteDescription, sections });
 }
 
-export function renderLlmsTxt(_ctx: any, options: SeoPluginOptions): Response {
+export function renderLlmsTxt(
+  _ctx: SeoPluginContext,
+  options: SeoPluginOptions,
+): Response {
   return new Response(buildLlmsTxtOverview(options), {
     status: 200,
     headers: {
@@ -231,7 +213,7 @@ export function renderLlmsTxt(_ctx: any, options: SeoPluginOptions): Response {
 
 /** Dynamic variant: uses published content when ctx.content is available. */
 export async function renderLlmsTxtAsync(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   return cachedProtocol(ctx, "seo:cache:llms.txt", async () => {
@@ -278,7 +260,7 @@ ${business?.address ? `- Address: ${business.address.streetAddress}, ${business.
 }
 
 export function renderLlmsFullTxt(
-  _ctx: any,
+  _ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Response {
   return new Response(buildLlmsFullOverview(options), {
@@ -292,7 +274,7 @@ export function renderLlmsFullTxt(
 
 /** Dynamic variant: injects per-entry full content (length-capped) when available. */
 export async function renderLlmsFullTxtAsync(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   return cachedProtocol(ctx, "seo:cache:llms-full.txt", async () => {
@@ -317,7 +299,7 @@ export const LLMS_FULL_ENTRY_CHARS = 1500;
 export const LLMS_FULL_MAX_ENTRIES = 100;
 
 export async function generateLlmsFullBody(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<string> {
   const parts: string[] = [buildLlmsFullOverview(options)];
@@ -344,26 +326,53 @@ export async function generateLlmsFullBody(
   }
 
   try {
-    const collections = [
-      { slug: "services", label: "Services", urlPattern: "/services/{slug}" },
-      { slug: "posts", label: "Articles", urlPattern: "/posts/{slug}" },
-      { slug: "pages", label: "Pages", urlPattern: "/{slug}" },
-    ];
+    let collections: Array<{
+      slug: string;
+      label?: string;
+      urlPattern?: string;
+    }> = [];
+    try {
+      const { SchemaRegistry } = await import("emdash");
+      const { getDb } = await import("emdash/runtime");
+      const db = await getDb?.();
+      if (db) {
+        const registry = new SchemaRegistry(db);
+        collections = await registry.listCollections();
+      }
+    } catch {
+      // Fall back to default collections
+    }
+    if (!collections || collections.length === 0) {
+      collections = [
+        { slug: "services", label: "Services", urlPattern: "/services/{slug}" },
+        { slug: "posts", label: "Articles", urlPattern: "/posts/{slug}" },
+        { slug: "pages", label: "Pages", urlPattern: "/{slug}" },
+      ];
+    }
     for (const col of collections) {
       if (count >= LLMS_FULL_MAX_ENTRIES) break;
       let cursor: string | undefined;
       const lines: string[] = [];
       do {
-        const page = await ctx.content.list(col.slug, {
+        const page = await ctx.content?.list?.(col.slug, {
           limit: 50,
           cursor,
           where: { status: "published" },
         });
         if (!page || !page.items) break;
         for (const item of page.items) {
-          if (count >= LLMS_FULL_MAX_ENTRIES || !item.slug) continue;
+          if (
+            count >= LLMS_FULL_MAX_ENTRIES ||
+            !item.slug ||
+            /^(_emdash|api)(\/|$)/.test(item.slug)
+          )
+            continue;
           const data = (item.data || {}) as Record<string, unknown>;
-          if ((data.seo as any)?.noIndex === true) continue;
+          if (
+            (data.seo as { noIndex?: boolean } | undefined)?.noIndex === true ||
+            data.noIndex === true
+          )
+            continue;
           const title =
             (typeof data.title === "string" && data.title) ||
             (typeof data.name === "string" && data.name) ||
@@ -381,9 +390,11 @@ export async function generateLlmsFullBody(
               ? `${raw.slice(0, LLMS_FULL_ENTRY_CHARS)}…`
               : raw;
           // Prefer persisted passage citability index + FAQs over blind slicing
-          const seo = (data.seo || {}) as Record<string, any>;
+          const seo = (data.seo || {}) as Record<string, unknown>;
           const extras: string[] = [];
-          const topPassages = seo?.geoOptimization?.topPassages;
+          const topPassages = (
+            seo?.geoOptimization as { topPassages?: unknown } | undefined
+          )?.topPassages;
           if (Array.isArray(topPassages)) {
             for (const p of topPassages.slice(0, 3)) {
               const text = typeof p === "string" ? p : p?.text;
@@ -393,7 +404,9 @@ export async function generateLlmsFullBody(
             }
           }
           if (Array.isArray(seo?.faqs)) {
-            for (const f of (seo.faqs as any[]).slice(0, 3)) {
+            for (const f of (
+              seo.faqs as Array<{ question?: unknown; answer?: unknown }>
+            ).slice(0, 3)) {
               if (f?.question && f?.answer) {
                 extras.push(
                   `**${String(f.question).slice(0, 200)}**\n${String(f.answer).slice(0, 400)}`,
@@ -408,21 +421,26 @@ export async function generateLlmsFullBody(
                   LLMS_FULL_ENTRY_CHARS + 1600,
                 )
               : body;
+          const colPattern =
+            col.urlPattern ||
+            (col.slug === "pages" ? "/{slug}" : `/${col.slug}/{slug}`);
           const url =
             buildPageUrl({
               locale: item.locale || cfg.defaultLocale,
               slug: item.slug,
               siteUrl,
               cfg,
-              urlPattern: col.urlPattern,
-            }) || `${siteUrl}${col.urlPattern.replace("{slug}", item.slug)}`;
+              urlPattern: colPattern,
+            }) || `${siteUrl}${colPattern.replace("{slug}", item.slug)}`;
           lines.push(`### [${title}](${url})\n\n${entryBody}\n`);
           count++;
         }
         cursor = page.cursor;
       } while (cursor && count < LLMS_FULL_MAX_ENTRIES);
       if (lines.length > 0)
-        parts.push(`## ${col.label}\n\n${lines.join("\n")}`);
+        parts.push(
+          `## ${col.label || humanize(col.slug)}\n\n${lines.join("\n")}`,
+        );
     }
   } catch {
     // Fall through with overview-only body

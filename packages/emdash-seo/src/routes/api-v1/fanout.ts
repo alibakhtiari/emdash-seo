@@ -1,4 +1,4 @@
-import type { SeoPluginOptions } from "../../types.js";
+import type { SeoPluginContext, SeoPluginOptions } from "../../types.js";
 import { jsonResponse } from "./helpers.js";
 import { requireSeoCapFor } from "../../engine/auth.js";
 import { collectSitemapEntries } from "../sitemap.js";
@@ -13,12 +13,11 @@ const FANOUT_MAX_URLS = 200;
 /**
  * POST /_emdash/api/seo/indexnow/fanout — diff sitemap <lastmod> values
  * against a KV snapshot and batch-submit changed URLs to IndexNow.
- * No plugin cron hook exists in the host, so this is designed for an
- * external scheduler (or manual trigger); without KV it 501s honestly
- * instead of fabricating a diff.
+ * Triggered daily via EmDash 1.8.0 `ctx.cron` or manually via POST;
+ * without KV it 501s honestly instead of fabricating a diff.
  */
 export async function handleIndexNowFanout(
-  ctx: any,
+  ctx: SeoPluginContext,
   options: SeoPluginOptions,
 ): Promise<Response> {
   const denied = await requireSeoCapFor(ctx, "indexnow");
@@ -66,11 +65,18 @@ export async function handleIndexNowFanout(
     return jsonResponse({ error: "Invalid siteUrl." }, 500);
   }
   const key = await getOrCreateIndexNowKey(ctx.kv, options.indexnowKey);
-  const result = await submitToIndexNow({ host, key, urls: changed });
-  try {
-    await ctx.kv.set(FANOUT_SNAPSHOT_KV, next);
-  } catch {
-    // Submission already happened; snapshot retry next run
+  const result = await submitToIndexNow({
+    host,
+    key,
+    urls: changed,
+    fetchFn: ctx?.http?.fetch ?? fetch,
+  });
+  if (result.ok) {
+    try {
+      await ctx.kv.set(FANOUT_SNAPSHOT_KV, next);
+    } catch {
+      // Submission already happened; snapshot retry next run
+    }
   }
   return jsonResponse({
     success: result.ok,

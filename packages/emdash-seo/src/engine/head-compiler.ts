@@ -4,16 +4,10 @@
  * enabling sub-0.1ms TTFB and near-zero CPU time on Cloudflare Workers Free Tier (< 10 ms CPU).
  */
 
-import type { SeoPluginOptions, EntrySeoMetadata, FaqItem } from "../types.js";
-import { DEFAULT_OPTIONS, resolveSeoVariables } from "../config.js";
+import type { SeoContentEntry, SeoPluginOptions, FaqItem } from "../types.js";
 import {
-  cleanOgTitle,
   normalizeOgLocale,
   generateRobotsDirective,
-  extractTaxonomyTerms,
-  pickTemplate,
-  templateKeyFor,
-  getPagedNumber,
   stripPageParam,
   buildPagedPath,
 } from "./metadata-utils.js";
@@ -32,7 +26,7 @@ export function escapeHtml(value: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
-export function computeContentHash(content: string | any): string {
+export function computeContentHash(content: unknown): string {
   if (content === null || content === undefined) return "00000000";
   const str = typeof content === "string" ? content : JSON.stringify(content);
   let hash = 5381;
@@ -42,7 +36,10 @@ export function computeContentHash(content: string | any): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
-export function isCacheValid(entry: any, currentContent?: string): boolean {
+export function isCacheValid(
+  entry: SeoContentEntry,
+  currentContent?: string,
+): boolean {
   const seo = entry?.data?.seo || entry?.seo;
   if (!seo || !seo._cachedHead || !seo._cachedSchemaGraph || !seo._cachedHash) {
     return false;
@@ -53,310 +50,10 @@ export function isCacheValid(entry: any, currentContent?: string): boolean {
   return true;
 }
 
-function extractNormalizedMetadata(entry: any, options: SeoPluginOptions) {
-  const data = entry?.data || entry || {};
-  const rawSeo = data.seo || entry?.seo || {};
-
-  const rawFocusKws: string[] = rawSeo.focusKeywords || [];
-  const fieldKw =
-    typeof data.focus_keyword === "string" ? data.focus_keyword.trim() : "";
-  const focusKeywords =
-    fieldKw && !rawFocusKws.includes(fieldKw)
-      ? [fieldKw, ...rawFocusKws]
-      : rawFocusKws;
-
-  const seo: EntrySeoMetadata = {
-    focusKeywords,
-    noIndex: Boolean(rawSeo.noIndex),
-    noFollow: Boolean(rawSeo.noFollow),
-    noArchive: rawSeo.noArchive,
-    noSnippet: rawSeo.noSnippet,
-    maxSnippet: rawSeo.maxSnippet,
-    noImageIndex: rawSeo.noImageIndex,
-    noTranslate: rawSeo.noTranslate,
-    maxImagePreview: rawSeo.maxImagePreview || "large",
-    maxVideoPreview: rawSeo.maxVideoPreview,
-    indexIfEmbedded: rawSeo.indexIfEmbedded,
-    unavailableAfter: rawSeo.unavailableAfter,
-    metaTitle: rawSeo.metaTitle,
-    metaDescription: rawSeo.metaDescription,
-    canonicalUrl: rawSeo.canonicalUrl,
-    ogTitle: rawSeo.ogTitle,
-    ogDescription: rawSeo.ogDescription,
-    ogImage: rawSeo.ogImage,
-    ogType: rawSeo.ogType,
-    twitterCard: rawSeo.twitterCard,
-    twitterTitle: rawSeo.twitterTitle,
-    twitterDescription: rawSeo.twitterDescription,
-    twitterImage: rawSeo.twitterImage,
-    schemaType: rawSeo.schemaType || data.schema_type,
-    schemaOverrides: rawSeo.schemaOverrides,
-    aggregateRating: rawSeo.aggregateRating,
-    sku: rawSeo.sku || data.product_sku,
-    gtin: rawSeo.gtin || data.product_gtin,
-    mpn: rawSeo.mpn || data.product_mpn,
-    brand: rawSeo.brand || data.product_brand,
-    price: rawSeo.price ?? data.product_price,
-    priceCurrency: rawSeo.priceCurrency || data.product_price_currency,
-    priceValidUntil: rawSeo.priceValidUntil || data.product_price_valid_until,
-    itemCondition: rawSeo.itemCondition || data.product_condition,
-    availability: rawSeo.availability || data.product_availability,
-    shippingDetails: rawSeo.shippingDetails,
-    hasMerchantReturnPolicy: rawSeo.hasMerchantReturnPolicy,
-    detectedEntities: rawSeo.detectedEntities,
-    wordCount: rawSeo.wordCount,
-    readingTimeMinutes: rawSeo.readingTimeMinutes,
-    citations: rawSeo.citations,
-    faqs: rawSeo.faqs,
-    primaryCategory: rawSeo.primaryCategory,
-    cornerstone:
-      rawSeo.cornerstone ??
-      (data.cornerstone !== undefined ? Boolean(data.cornerstone) : undefined),
-    author:
-      rawSeo.author ||
-      (entry?.author
-        ? {
-            name:
-              typeof entry.author === "string"
-                ? entry.author
-                : entry.author.name,
-          }
-        : options.defaultAuthor),
-    reviewedBy:
-      rawSeo.reviewedBy ||
-      (entry?.reviewed_by
-        ? {
-            name:
-              typeof entry.reviewed_by === "string"
-                ? entry.reviewed_by
-                : entry.reviewed_by.name,
-          }
-        : data.reviewed_by
-          ? {
-              name:
-                typeof data.reviewed_by === "string"
-                  ? data.reviewed_by
-                  : data.reviewed_by.name,
-            }
-          : undefined),
-    speakableSelectors:
-      rawSeo.speakableSelectors || options.defaultSpeakableSelectors,
-    howToSteps: rawSeo.howToSteps,
-    geoOptimization: rawSeo.geoOptimization,
-    aeoOptimization: rawSeo.aeoOptimization,
-  };
-
-  const siteName = options.siteName || DEFAULT_OPTIONS.siteName;
-  const cleanSiteUrl = (options.siteUrl || DEFAULT_OPTIONS.siteUrl).replace(
-    /\/+$/,
-    "",
-  );
-
-  let canonicalUrl =
-    seo.canonicalUrl ||
-    entry?.canonicalUrl ||
-    data.canonicalUrl ||
-    entry?.url ||
-    data.url;
-  if (!canonicalUrl) {
-    const slug = entry?.slug || data.slug || "";
-    const collection = entry?.collection || data.collection || "";
-    if (slug) {
-      const pathPart = collection ? `/${collection}/${slug}` : `/${slug}`;
-      canonicalUrl = `${cleanSiteUrl}${pathPart.endsWith("/") ? pathPart : `${pathPart}/`}`;
-    } else {
-      canonicalUrl = `${cleanSiteUrl}/`;
-    }
-  } else if (
-    !canonicalUrl.startsWith("http://") &&
-    !canonicalUrl.startsWith("https://")
-  ) {
-    const norm = canonicalUrl.startsWith("/")
-      ? canonicalUrl
-      : `/${canonicalUrl}`;
-    canonicalUrl = `${cleanSiteUrl}${norm}`;
-  }
-
-  let pathname: string;
-  try {
-    pathname = new URL(canonicalUrl, cleanSiteUrl).pathname;
-  } catch {
-    pathname = "/";
-  }
-
-  const tplKey = templateKeyFor(
-    entry?.collection || data.collection,
-    pathname,
-    false,
-  );
-  const pageNum = getPagedNumber(pathname);
-
-  if (!seo.canonicalUrl) {
-    if (pageNum > 1) {
-      canonicalUrl = `${cleanSiteUrl}${buildPagedPath(pathname, pageNum)}`;
-      pathname = new URL(canonicalUrl, cleanSiteUrl).pathname;
-    } else if (/\/page\/1\/?$/.test(pathname)) {
-      canonicalUrl = `${cleanSiteUrl}${stripPageParam(pathname)}`;
-      pathname = new URL(canonicalUrl, cleanSiteUrl).pathname;
-    }
-  }
-
-  const rawTitle = seo.metaTitle || data.title || entry?.title || siteName;
-  let fullTitle = rawTitle;
-  const varCtx = {
-    title: data.title || entry?.title,
-    excerpt: data.excerpt || entry?.excerpt,
-    date: entry?.createdAt || data.createdAt,
-    category: data.category || entry?.category,
-    page: pageNum > 1 ? pageNum : undefined,
-    seoTitle: seo.metaTitle,
-    focusKeyword: focusKeywords[0],
-  };
-
-  const titleTpl = pickTemplate(
-    options.titleTemplates,
-    tplKey,
-    options.defaultTitleTemplate,
-  );
-  if (!seo.metaTitle && titleTpl && (data.title || entry?.title)) {
-    fullTitle = resolveSeoVariables(titleTpl, varCtx, options);
-  } else if (rawTitle.includes("%")) {
-    fullTitle = resolveSeoVariables(rawTitle, varCtx, options);
-  } else if (!rawTitle.includes(siteName)) {
-    const sep = options.defaultSeparator || " | ";
-    fullTitle = `${rawTitle}${sep}${siteName}`;
-  }
-
-  let description = seo.metaDescription || seo.ogDescription || "";
-  if (!description) {
-    const descTpl = pickTemplate(
-      options.descriptionTemplates,
-      tplKey,
-      undefined,
-    );
-    if (descTpl) description = resolveSeoVariables(descTpl, varCtx, options);
-  }
-  if (!description) {
-    description =
-      data.excerpt || entry?.excerpt || options.defaultDescription || "";
-  }
-
-  let finalImage =
-    seo.ogImage ||
-    data.featured_image ||
-    entry?.featured_image ||
-    data.image ||
-    entry?.image;
-  if (!finalImage) {
-    const bodyText =
-      typeof data.content === "string"
-        ? data.content
-        : typeof entry?.content === "string"
-          ? entry.content
-          : "";
-    const imgMatch = bodyText
-      ? /<img[^>]+src=["']([^"']+)["']/i.exec(bodyText.slice(0, 20000))
-      : null;
-    if (imgMatch?.[1] && !imgMatch[1].startsWith("data:")) {
-      const src = imgMatch[1].trim();
-      finalImage = src.startsWith("http")
-        ? src
-        : `${cleanSiteUrl}${src.startsWith("/") ? "" : "/"}${src}`;
-    }
-  }
-  if (!finalImage) finalImage = options.defaultOgImage;
-  if (!finalImage && options.enableDynamicOgFallback) {
-    const cleanSocialTitleForOg =
-      seo.ogTitle ||
-      cleanOgTitle(fullTitle, siteName, options.defaultSeparator);
-    const catParam = encodeURIComponent(
-      String(seo.primaryCategory || data.category || "Insights"),
-    );
-    finalImage = `${cleanSiteUrl}/_emdash/api/seo/v1/og-card.svg?title=${encodeURIComponent(cleanSocialTitleForOg)}&category=${catParam}`;
-  }
-  const publishedTime =
-    entry?.publishedTime ||
-    data.publishedTime ||
-    entry?.createdAt ||
-    data.createdAt;
-  const modifiedTime =
-    entry?.modifiedTime ||
-    data.modifiedTime ||
-    entry?.updatedAt ||
-    data.updatedAt;
-  const author = entry?.author || data.author;
-
-  const resolvedOgType =
-    seo.ogType ||
-    (entry?.collection === "blog" ||
-    data.collection === "blog" ||
-    entry?.type === "article" ||
-    data.type === "article"
-      ? "article"
-      : "website");
-  const ogType = resolvedOgType === "service" ? "website" : resolvedOgType;
-
-  const cleanSocialTitle =
-    seo.ogTitle || cleanOgTitle(fullTitle, siteName, options.defaultSeparator);
-  const ogDescription = seo.ogDescription || description;
-
-  const twitterCard =
-    seo.twitterCard || (finalImage ? "summary_large_image" : "summary");
-  const twitterTitle = seo.twitterTitle || cleanSocialTitle;
-  const twitterDescription = seo.twitterDescription || ogDescription;
-  const twitterImage = seo.twitterImage || finalImage;
-
-  const locale = entry?.locale || data.locale || "en_GB";
-  const normalizedLocale = normalizeOgLocale(locale);
-
-  const rawContent =
-    typeof data.content === "string"
-      ? data.content
-      : typeof entry?.content === "string"
-        ? entry.content
-        : "";
-
-  const taxonomy = extractTaxonomyTerms(data);
-  const category =
-    seo.primaryCategory ||
-    entry?.category ||
-    data.category ||
-    taxonomy.articleSection;
-
-  return {
-    data,
-    seo,
-    siteName,
-    cleanSiteUrl,
-    rawTitle,
-    fullTitle,
-    description,
-    canonicalUrl,
-    pathname,
-    pageNum,
-    tplKey,
-    finalImage,
-    publishedTime,
-    modifiedTime,
-    author,
-    resolvedOgType,
-    ogType,
-    cleanSocialTitle,
-    ogDescription,
-    twitterCard,
-    twitterTitle,
-    twitterDescription,
-    twitterImage,
-    locale,
-    normalizedLocale,
-    rawContent,
-    taxonomy,
-    category,
-  };
-}
+import { extractNormalizedMetadata } from "./head-metadata.js";
 
 export function compilePrecomputedHead(
-  entry: any,
+  entry: SeoContentEntry,
   options: SeoPluginOptions,
 ): string {
   const meta = extractNormalizedMetadata(entry, options);
@@ -526,7 +223,7 @@ export function compilePrecomputedHead(
       const authorName =
         typeof meta.author === "string"
           ? meta.author
-          : (meta.author as any)?.name;
+          : (meta.author as { name?: string } | undefined)?.name;
       if (authorName)
         tags.push(
           `<meta property="article:author" content="${escapeHtml(authorName)}" />`,
@@ -576,7 +273,7 @@ export function compilePrecomputedHead(
 }
 
 export function compilePrecomputedSchemaGraph(
-  entry: any,
+  entry: SeoContentEntry,
   options: SeoPluginOptions,
 ): string {
   const meta = extractNormalizedMetadata(entry, options);
@@ -626,7 +323,10 @@ export function compilePrecomputedSchemaGraph(
     imageUrl: meta.finalImage,
     datePublished: meta.publishedTime,
     dateModified: meta.modifiedTime,
-    authorName: meta.author || meta.seo.author?.name || "Editorial Team",
+    authorName:
+      (typeof meta.author === "string" ? meta.author : meta.author?.name) ||
+      meta.seo.author?.name ||
+      "Editorial Team",
     author: meta.seo.author,
     reviewedBy: meta.seo.reviewedBy,
     speakableSelectors: meta.seo.speakableSelectors,
@@ -656,6 +356,10 @@ export function compilePrecomputedSchemaGraph(
       entry?.customGraphNodes || meta.data?.customGraphNodes || [],
   });
 
-  const json = JSON.stringify(graph).replace(/<\/script/gi, "<\\/script");
+  const json = JSON.stringify(graph)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
   return `<script type="application/ld+json">${json}</script>`;
 }

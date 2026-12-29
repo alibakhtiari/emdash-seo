@@ -292,18 +292,19 @@ export interface ExtractedTaxonomy {
 /**
  * Auto-extract taxonomy terms (categories and tags) from EmDash native content entry.
  */
-export function extractTaxonomyTerms(entryData: any): ExtractedTaxonomy {
+export function extractTaxonomyTerms(entryData: unknown): ExtractedTaxonomy {
   const result: ExtractedTaxonomy = { keywords: [] };
-  if (!entryData) return result;
+  if (!entryData || typeof entryData !== "object") return result;
 
-  const termsMap = entryData.terms as
-    Record<string, Array<{ name?: string }>> | undefined;
+  const data = entryData as {
+    terms?: Record<string, Array<{ name?: string }>>;
+    category?: string | { name?: string };
+  };
+  const termsMap = data.terms;
   if (!termsMap || typeof termsMap !== "object") {
-    if (entryData.category) {
+    if (data.category) {
       result.articleSection =
-        typeof entryData.category === "string"
-          ? entryData.category
-          : entryData.category.name;
+        typeof data.category === "string" ? data.category : data.category.name;
     }
     return result;
   }
@@ -330,11 +331,9 @@ export function extractTaxonomyTerms(entryData: any): ExtractedTaxonomy {
 
   if (categoryKey && termsMap[categoryKey]?.[0]?.name) {
     result.articleSection = termsMap[categoryKey][0].name;
-  } else if (entryData.category) {
+  } else if (data.category) {
     result.articleSection =
-      typeof entryData.category === "string"
-        ? entryData.category
-        : entryData.category.name;
+      typeof data.category === "string" ? data.category : data.category.name;
   }
 
   return result;
