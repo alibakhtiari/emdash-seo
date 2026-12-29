@@ -19,6 +19,7 @@ export interface Page {
     id: string;
     src?: string;
     alt?: string;
+    caption?: string;
     width?: number;
     height?: number;
     filename?: string;
@@ -34,6 +35,7 @@ export interface Page {
       id: string;
       src?: string;
       alt?: string;
+      caption?: string;
       width?: number;
       height?: number;
       filename?: string;
@@ -48,7 +50,11 @@ export interface Page {
     };
   };
   content?: PortableTextBlock[];
+  excerpt?: string;
   focus_keyword?: string;
+  author?: string;
+  reviewed_by?: string;
+  schema_type?: string;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -66,6 +72,7 @@ export interface Post {
     id: string;
     src?: string;
     alt?: string;
+    caption?: string;
     width?: number;
     height?: number;
     filename?: string;
@@ -81,6 +88,7 @@ export interface Post {
       id: string;
       src?: string;
       alt?: string;
+      caption?: string;
       width?: number;
       height?: number;
       filename?: string;
@@ -97,6 +105,10 @@ export interface Post {
   content?: PortableTextBlock[];
   excerpt?: string;
   focus_keyword?: string;
+  schema_type?: string;
+  author?: string;
+  reviewed_by?: string;
+  cornerstone?: boolean;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -114,6 +126,7 @@ export interface Service {
     id: string;
     src?: string;
     alt?: string;
+    caption?: string;
     width?: number;
     height?: number;
     filename?: string;
@@ -129,6 +142,7 @@ export interface Service {
       id: string;
       src?: string;
       alt?: string;
+      caption?: string;
       width?: number;
       height?: number;
       filename?: string;
@@ -145,6 +159,10 @@ export interface Service {
   content?: PortableTextBlock[];
   excerpt?: string;
   focus_keyword?: string;
+  author?: string;
+  reviewed_by?: string;
+  schema_type?: string;
+  service_type?: string;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
