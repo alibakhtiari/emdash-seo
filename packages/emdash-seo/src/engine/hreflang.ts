@@ -52,6 +52,15 @@ export function normalizeBcp47(code: string): string {
  * current locale and derive `og:locale:alternate` from these same alternates —
  * do NOT duplicate OG logic here, this module only returns link data.
  */
+function isHttpUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function buildAlternateLinks(
   entries: HreflangEntry[],
   defaultLocale = "en",
@@ -65,9 +74,9 @@ export function buildAlternateLinks(
   let defaultHref: string | undefined;
 
   for (const entry of entries) {
-    if (!entry.locale || !entry.url) continue;
+    if (!entry.locale || !entry.url || !isHttpUrl(entry.url)) continue;
     const norm = normalizeBcp47(entry.locale);
-    if (seenLocales.has(norm)) continue;
+    if (!norm || seenLocales.has(norm)) continue;
     seenLocales.add(norm);
 
     alternates.push({
@@ -80,8 +89,8 @@ export function buildAlternateLinks(
     }
   }
 
-  // Add x-default pointing to defaultLocale, or the first entry if defaultLocale not matched
-  const xDefaultTarget = defaultHref || entries[0]?.url;
+  // Add x-default pointing to defaultLocale, or the first valid alternate
+  const xDefaultTarget = defaultHref || alternates[0]?.href;
   if (xDefaultTarget) {
     alternates.push({
       hreflang: "x-default",

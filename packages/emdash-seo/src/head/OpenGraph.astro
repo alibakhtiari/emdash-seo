@@ -51,9 +51,12 @@ const secureUrl = imageSecureUrl || (image && image.startsWith('https://') ? ima
 const alt = imageAlt || title;
 let mimeType = imageType;
 if (!mimeType && image) {
-  if (image.endsWith('.png')) mimeType = 'image/png';
-  else if (image.endsWith('.webp')) mimeType = 'image/webp';
-  else if (image.endsWith('.gif')) mimeType = 'image/gif';
+  const cleanPath = image.split('?')[0].split('#')[0].toLowerCase();
+  if (cleanPath.endsWith('.png')) mimeType = 'image/png';
+  else if (cleanPath.endsWith('.webp')) mimeType = 'image/webp';
+  else if (cleanPath.endsWith('.avif')) mimeType = 'image/avif';
+  else if (cleanPath.endsWith('.svg')) mimeType = 'image/svg+xml';
+  else if (cleanPath.endsWith('.gif')) mimeType = 'image/gif';
   else mimeType = 'image/jpeg';
 }
 ---

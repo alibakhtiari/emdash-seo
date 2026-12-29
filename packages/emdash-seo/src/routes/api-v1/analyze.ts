@@ -27,17 +27,21 @@ export async function handleStatelessAnalyze(
     return undefined;
   };
 
-  const title = asText(body.title).trim();
-  const slug = asText(body.slug).trim();
-  const contentHtml = asText(body.contentHtml || body.content).trim();
-  const metaDescription = asText(
-    body.metaDescription || body.description,
-  ).trim();
-  const focusKeywords: string[] = Array.isArray(body.focusKeywords)
-    ? body.focusKeywords.map((k: unknown) => String(k))
-    : body.focusKeywords
-      ? [String(body.focusKeywords)]
-      : [];
+  const title = asText(body.title).trim().slice(0, 500);
+  const slug = asText(body.slug).trim().slice(0, 300);
+  const contentHtml = asText(body.contentHtml || body.content)
+    .trim()
+    .slice(0, 150_000);
+  const metaDescription = asText(body.metaDescription || body.description)
+    .trim()
+    .slice(0, 1000);
+  const focusKeywords: string[] = (
+    Array.isArray(body.focusKeywords)
+      ? body.focusKeywords.map((k: unknown) => String(k))
+      : body.focusKeywords
+        ? [String(body.focusKeywords)]
+        : []
+  ).slice(0, 10);
 
   if (!title && !contentHtml) {
     return jsonResponse(
@@ -55,7 +59,10 @@ export async function handleStatelessAnalyze(
     .trim();
   const readability = computeReadability(cleanText);
 
-  const h1Matches = contentHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/gi) || [];
+  const h1Matches = [
+    ...(contentHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/gi) || []),
+    ...(contentHtml.match(/^#\s+.+$/gm) || []),
+  ];
   const imgMatches = contentHtml.match(/<img[^>]*>/gi) || [];
   const imgWithoutAlt = imgMatches.filter(
     (img: string) => !img.includes("alt=") || /alt=["']\s*["']/i.test(img),

@@ -81,9 +81,16 @@ export function buildSocialContributions(
     out.push({ kind: "property", property: "og:url", content: canonical });
   }
 
-  if (resolvedImage) {
+  const safeImage =
+    resolvedImage &&
+    (resolvedImage.startsWith("https://") ||
+      resolvedImage.startsWith("http://") ||
+      resolvedImage.startsWith("/"))
+      ? resolvedImage
+      : undefined;
+  if (safeImage) {
     out.push(
-      { kind: "property", property: "og:image", content: resolvedImage },
+      { kind: "property", property: "og:image", content: safeImage },
       { kind: "property", property: "og:image:width", content: "1200" },
       { kind: "property", property: "og:image:height", content: "630" },
       {
@@ -92,11 +99,11 @@ export function buildSocialContributions(
         content: ogTitle || fullTitle,
       },
     );
-    if (resolvedImage.startsWith("https://")) {
+    if (safeImage.startsWith("https://")) {
       out.push({
         kind: "property",
         property: "og:image:secure_url",
-        content: resolvedImage,
+        content: safeImage,
       });
     }
   }
@@ -141,7 +148,7 @@ export function buildSocialContributions(
   out.push({
     kind: "meta",
     name: "twitter:card",
-    content: resolvedImage ? "summary_large_image" : "summary",
+    content: safeImage ? "summary_large_image" : "summary",
   });
   if (ogTitle) {
     out.push({ kind: "meta", name: "twitter:title", content: ogTitle });
@@ -153,9 +160,9 @@ export function buildSocialContributions(
       content: description,
     });
   }
-  if (resolvedImage) {
+  if (safeImage) {
     out.push(
-      { kind: "meta", name: "twitter:image", content: resolvedImage },
+      { kind: "meta", name: "twitter:image", content: safeImage },
       {
         kind: "meta",
         name: "twitter:image:alt",

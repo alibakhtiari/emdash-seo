@@ -162,7 +162,11 @@ export async function handleMarkdownRepresentation(
   }
 
   const data = entry.data || {};
-  if (data.seo?.noIndex === true || data.noIndex === true) {
+  if (
+    entry.seo?.noIndex === true ||
+    data.seo?.noIndex === true ||
+    data.noIndex === true
+  ) {
     return new Response("# 404 Not Found\n", {
       status: 404,
       headers: {
