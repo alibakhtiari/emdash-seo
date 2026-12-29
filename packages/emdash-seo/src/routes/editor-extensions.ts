@@ -2,6 +2,7 @@ import type { SeoPluginContext, SeoPluginOptions } from "../types.js";
 import { analyzeContent } from "../engine/content-analyzer.js";
 import { auditGeoAeo } from "../engine/geo-aeo-analyzer.js";
 import { auditGeoCitationReadiness } from "../engine/geo-citation-readiness.js";
+import { auditImageSeoAndCwv } from "../engine/image-seo.js";
 import {
   evaluateSerpPixelFit,
   truncateToPixelWidth,
@@ -70,6 +71,10 @@ export async function handleEditorSeoPanel(
   });
   const citationReadiness = auditGeoCitationReadiness(d.content);
   const serpPixelFit = evaluateSerpPixelFit(d.title, d.excerpt);
+  const imageSeo = auditImageSeoAndCwv(d.content, {
+    title: d.title,
+    focusKeyword: d.focusKeyword,
+  });
 
   const failedChecks = analysis.checks
     .filter((c) => !c.passed)
@@ -84,6 +89,7 @@ export async function handleEditorSeoPanel(
     aeoScore: geo.aeo.score,
     citationReadiness,
     serpPixelFit,
+    imageSeo,
     wordCount: analysis.metrics.wordCount,
     schemaType: inferSchemaType(`/${d.collection}/${d.slug}`),
     issues: failedChecks,

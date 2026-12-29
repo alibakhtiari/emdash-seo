@@ -45,19 +45,7 @@ import {
   PROTOCOL_CACHE,
   STATIC_ASSET_CACHE,
 } from "./protocol-routes.js";
-import {
-  handleEditorSeoPanel,
-  handleEditorAutofillAction,
-} from "./editor-extensions.js";
-import {
-  handleSearchTelemetry,
-  loadTelemetrySnapshot,
-} from "./api-v1/telemetry.js";
-import {
-  loadLinkIndex,
-  auditLinkAndKeywordIndex,
-} from "../engine/link-index.js";
-import { buildContentRefreshPlan } from "../engine/refresh-planner.js";
+import { registerMcpAndProRoutes } from "./mcp-and-pro-routes.js";
 
 export function createPluginRoutes(
   options: SeoPluginOptions,
@@ -348,116 +336,7 @@ export function createPluginRoutes(
     );
   }
 
-  // Native JSON-returning MCP-compatible routes for EmDash 1.8.0 /_emdash/api/mcp
-  registerRoute(
-    "mcp/analyze",
-    async (ctx: SeoPluginContext) =>
-      (await handleStatelessAnalyze(ctx, options)).json(),
-    { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
-  );
-  registerRoute(
-    "mcp/audit",
-    async (ctx: SeoPluginContext) =>
-      (await handleV1AuditRun(ctx, options)).json(),
-    { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
-  );
-  registerRoute(
-    "mcp/geo-audit",
-    async (ctx: SeoPluginContext) =>
-      (await handleCompositeGeoAudit(ctx, options)).json(),
-    { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
-  );
-  registerRoute(
-    "mcp/blog-brief",
-    async (ctx: SeoPluginContext) =>
-      (await handleBlogBriefGenerate(ctx, options)).json(),
-    { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
-  );
-  registerRoute(
-    "mcp/cannibalization",
-    async (ctx: SeoPluginContext) => {
-      const denied = await requireSeoCapFor(ctx, "audit");
-      if (denied) return { ok: false, error: "Forbidden" };
-      return { ok: true, ...auditLinkAndKeywordIndex(await loadLinkIndex(ctx)) };
-    },
-    { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
-  );
-  registerRoute(
-    "mcp/telemetry",
-    async (ctx: SeoPluginContext) =>
-      (await handleSearchTelemetry({ ...ctx, method: "POST" }, options)).json(),
-    { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
-  );
-  registerRoute(
-    "mcp/refresh-plan",
-    async (ctx: SeoPluginContext) => {
-      const denied = await requireSeoCapFor(ctx, "audit");
-      if (denied) return { ok: false, error: "Forbidden" };
-      const [idx, tel] = await Promise.all([
-        loadLinkIndex(ctx),
-        loadTelemetrySnapshot(ctx),
-      ]);
-      return { ok: true, ...buildContentRefreshPlan(idx, tel) };
-    },
-    { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
-  );
-  registerRoute(
-    "v1/refresh-plan",
-    async (ctx: SeoPluginContext) => {
-      const denied = await requireSeoCapFor(ctx, "audit");
-      if (denied) {
-        return new Response(denied.body, {
-          status: denied.status,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      const [idx, tel] = await Promise.all([
-        loadLinkIndex(ctx),
-        loadTelemetrySnapshot(ctx),
-      ]);
-      return new Response(
-        JSON.stringify({ success: true, ...buildContentRefreshPlan(idx, tel) }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      );
-    },
-    { permission: SEO_MODULE_PERMISSIONS.audit, response: "raw", methods: ["GET", "POST"] },
-  );
-  registerRoute(
-    "v1/cannibalization",
-    async (ctx: SeoPluginContext) => {
-      const denied = await requireSeoCapFor(ctx, "audit");
-      if (denied) {
-        return new Response(denied.body, {
-          status: denied.status,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      return new Response(
-        JSON.stringify({
-          success: true,
-          ...auditLinkAndKeywordIndex(await loadLinkIndex(ctx)),
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      );
-    },
-    { permission: SEO_MODULE_PERMISSIONS.audit, response: "raw", methods: ["GET", "POST"] },
-  );
-  registerRoute(
-    "v1/telemetry",
-    (ctx: SeoPluginContext) => handleSearchTelemetry(ctx, options),
-    { permission: SEO_MODULE_PERMISSIONS.audit, response: "raw", methods: ["GET", "POST"] },
-  );
-  registerRoute(
-    "editor/panel",
-    (ctx: SeoPluginContext) => handleEditorSeoPanel(ctx, options),
-    { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
-  );
-  registerRoute(
-    "editor/autofill",
-    (ctx: SeoPluginContext) => handleEditorAutofillAction(ctx, options),
-    { permission: SEO_MODULE_PERMISSIONS.meta, methods: ["POST"] },
-  );
-
+  registerMcpAndProRoutes(registerRoute, options);
   registerSettingsRoutes(registerRoute, options);
 
   // Register clean routeNameSchema-compliant aliases (^[a-zA-Z0-9][a-zA-Z0-9_\-/]*$)

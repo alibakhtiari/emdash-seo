@@ -209,3 +209,108 @@ export function buildGroundedEntityNode(
         : {}),
   };
 }
+
+/** Dispatches Course, Event, VideoObject, and Review PRO schema types for schema-builder.ts. */
+export function buildProSchemaNode(
+  schemaType: string,
+  ctx: {
+    title: string;
+    description: string;
+    cleanCanonical: string;
+    cleanSiteUrl: string;
+    businessName: string;
+    authorName: string;
+    imageUrl?: string;
+    datePublished?: string;
+    ratingValue?: number | string;
+    overrides: Record<string, unknown>;
+  },
+): SchemaNode | null {
+  const {
+    title,
+    description,
+    cleanCanonical,
+    cleanSiteUrl,
+    businessName,
+    authorName,
+    imageUrl,
+    datePublished,
+    ratingValue,
+    overrides: ov,
+  } = ctx;
+
+  if (schemaType === "Course") {
+    return buildCourseNode(
+      {
+        name: title,
+        description,
+        providerName: String(ov.providerName || businessName),
+        providerUrl:
+          typeof ov.providerUrl === "string" ? ov.providerUrl : cleanSiteUrl,
+        courseMode:
+          typeof ov.courseMode === "string" ? ov.courseMode : "online",
+        price: ov.price as string | number | undefined,
+        priceCurrency:
+          typeof ov.priceCurrency === "string" ? ov.priceCurrency : undefined,
+      },
+      cleanCanonical,
+      cleanSiteUrl,
+    );
+  }
+  if (schemaType === "Event") {
+    return buildEventNode(
+      {
+        name: title,
+        description,
+        startDate: String(
+          ov.startDate || datePublished || new Date().toISOString(),
+        ),
+        endDate: typeof ov.endDate === "string" ? ov.endDate : undefined,
+        attendanceMode:
+          (ov.attendanceMode as "online" | "offline" | "mixed" | undefined) ||
+          "online",
+        locationName:
+          typeof ov.locationName === "string" ? ov.locationName : undefined,
+        locationUrl:
+          typeof ov.locationUrl === "string" ? ov.locationUrl : undefined,
+        price: ov.price as string | number | undefined,
+        priceCurrency:
+          typeof ov.priceCurrency === "string" ? ov.priceCurrency : undefined,
+      },
+      cleanCanonical,
+      cleanSiteUrl,
+    );
+  }
+  if (schemaType === "VideoObject") {
+    return buildVideoObjectNode(
+      {
+        name: title,
+        description,
+        thumbnailUrl: String(ov.thumbnailUrl || imageUrl || ""),
+        uploadDate: String(
+          ov.uploadDate || datePublished || new Date().toISOString(),
+        ),
+        duration: typeof ov.duration === "string" ? ov.duration : undefined,
+        embedUrl: typeof ov.embedUrl === "string" ? ov.embedUrl : undefined,
+        contentUrl:
+          typeof ov.contentUrl === "string" ? ov.contentUrl : undefined,
+      },
+      cleanCanonical,
+      cleanSiteUrl,
+    );
+  }
+  if (schemaType === "Review") {
+    return buildReviewNode(
+      {
+        itemName: String(ov.itemName || title),
+        ratingValue: Number(ov.ratingValue ?? ratingValue ?? 5),
+        authorName,
+        reviewBody:
+          typeof ov.reviewBody === "string" ? ov.reviewBody : description,
+        datePublished,
+      },
+      cleanCanonical,
+    );
+  }
+  return null;
+}

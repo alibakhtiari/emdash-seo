@@ -19,6 +19,7 @@ import {
   inferSchemaType,
 } from "./schema-nodes.js";
 import { buildSiteAndOrgNodes, isValidRating } from "./schema-site-nodes.js";
+import { buildProSchemaNode } from "./schema-pro-nodes.js";
 
 export interface BuildSchemaGraphOptions {
   siteUrl: string;
@@ -388,19 +389,35 @@ export function buildConnectedSchemaGraph(
       ...(seo.schemaOverrides || {}),
     });
   } else if (schemaType) {
-    const node = buildPlaceNode(schemaType, {
+    const proNode = buildProSchemaNode(schemaType, {
       title,
       description,
       cleanCanonical,
       cleanSiteUrl,
       businessName: business.name,
-      authorId: String(authorNode["@id"] ?? ""),
       authorName: effectiveAuthor.name,
       imageUrl,
       datePublished,
+      ratingValue: seo.aggregateRating?.ratingValue,
       overrides: seo.schemaOverrides || {},
     });
-    if (node) graph.push(node);
+    if (proNode) {
+      graph.push(proNode);
+    } else {
+      const node = buildPlaceNode(schemaType, {
+        title,
+        description,
+        cleanCanonical,
+        cleanSiteUrl,
+        businessName: business.name,
+        authorId: String(authorNode["@id"] ?? ""),
+        authorName: effectiveAuthor.name,
+        imageUrl,
+        datePublished,
+        overrides: seo.schemaOverrides || {},
+      });
+      if (node) graph.push(node);
+    }
   }
 
   const effectiveSteps = howToSteps || seo.howToSteps || [];

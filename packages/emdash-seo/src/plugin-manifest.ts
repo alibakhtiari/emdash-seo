@@ -181,4 +181,10 @@ export const EMDASH_SEO_MCP_TOOLS = {
       "Generate a prioritized P0/P1/P2 content refresh queue combining GSC striking-distance queries, cannibalization, orphan status, and content age.",
     input: z.object({}),
   },
+  audit_crawl_budget: {
+    route: "mcp/crawl-audit",
+    description:
+      "Audit sitewide crawl budget for multi-hop redirect chains, duplicate redirect rules, and conflicting AI crawler policies.",
+    input: z.object({}),
+  },
 } as const;
