@@ -114,6 +114,7 @@ describe("WordPress Migration Engine & Importers", () => {
       expect(seo.focusKeywords).toEqual(["yoast test keyword"]);
       expect(seo.noIndex).toBe(true);
       expect(seo.ogTitle).toBe("Yoast OG Title");
+      expect(seo.schemaType).toBeUndefined();
     });
   });
 

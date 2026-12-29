@@ -33,7 +33,7 @@ import { buildConnectedSchemaGraph } from "../packages/emdash-seo/src/engine/sch
 
 const ORIGIN = DEFAULT_OPTIONS.siteUrl.replace(/\/+$/, "");
 
-describe("Rank Math PRO / Yoast Premium & 2026 GEO/AEO features", () => {
+describe("Advanced SEO, AEO & GEO suite features", () => {
   it("measures proportional SERP pixel widths and truncates cleanly at word boundaries", () => {
     const narrow = measureSerpTitlePx("iiiiiiiiii");
     const wide = measureSerpTitlePx("WWWWWWWWWW");
@@ -311,5 +311,44 @@ describe("Rank Math PRO / Yoast Premium & 2026 GEO/AEO features", () => {
     expect(report.rules.find((r) => r.id === "r3")?.destination).toBe("");
     expect(report.loopsDetected).toContain("/loop-a");
     expect(report.rules.find((r) => r.id === "r5")?.destination).toBe("/loop-b");
+  });
+
+  it("excludes native item.seo.noIndex from llms.txt and schema-map and sets X-Robots-Tag", async () => {
+    const { renderLlmsTxtAsync, listPublishedSchemaUrls } = await import(
+      "../packages/emdash-seo/src/index.js"
+    );
+    const mockCtx = {
+      content: {
+        list: async (collection: string) =>
+          collection === "posts"
+            ? {
+                items: [
+                  {
+                    id: "pub-1",
+                    slug: "public-post",
+                    status: "published",
+                    data: { title: "Public Post", excerpt: "Visible" },
+                  },
+                  {
+                    id: "priv-1",
+                    slug: "hidden-post",
+                    status: "published",
+                    seo: { noIndex: true },
+                    data: { title: "Hidden Post", excerpt: "Should not appear" },
+                  },
+                ],
+              }
+            : { items: [] },
+      },
+    };
+    const llmsRes = await renderLlmsTxtAsync(mockCtx, DEFAULT_OPTIONS);
+    expect(llmsRes.headers.get("X-Robots-Tag")).toBe("noindex, follow");
+    const llmsBody = await llmsRes.text();
+    expect(llmsBody).toContain("public-post");
+    expect(llmsBody).not.toContain("hidden-post");
+
+    const schemaUrls = await listPublishedSchemaUrls(mockCtx, DEFAULT_OPTIONS);
+    expect(schemaUrls.some((u) => u.url.includes("public-post"))).toBe(true);
+    expect(schemaUrls.some((u) => u.url.includes("hidden-post"))).toBe(false);
   });
 });
