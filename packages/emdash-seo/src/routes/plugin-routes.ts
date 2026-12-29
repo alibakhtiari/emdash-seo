@@ -49,11 +49,15 @@ import {
   handleEditorSeoPanel,
   handleEditorAutofillAction,
 } from "./editor-extensions.js";
-import { handleSearchTelemetry } from "./api-v1/telemetry.js";
+import {
+  handleSearchTelemetry,
+  loadTelemetrySnapshot,
+} from "./api-v1/telemetry.js";
 import {
   loadLinkIndex,
   auditLinkAndKeywordIndex,
 } from "../engine/link-index.js";
+import { buildContentRefreshPlan } from "../engine/refresh-planner.js";
 
 export function createPluginRoutes(
   options: SeoPluginOptions,
@@ -383,6 +387,40 @@ export function createPluginRoutes(
     async (ctx: SeoPluginContext) =>
       (await handleSearchTelemetry({ ...ctx, method: "POST" }, options)).json(),
     { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
+  );
+  registerRoute(
+    "mcp/refresh-plan",
+    async (ctx: SeoPluginContext) => {
+      const denied = await requireSeoCapFor(ctx, "audit");
+      if (denied) return { ok: false, error: "Forbidden" };
+      const [idx, tel] = await Promise.all([
+        loadLinkIndex(ctx),
+        loadTelemetrySnapshot(ctx),
+      ]);
+      return { ok: true, ...buildContentRefreshPlan(idx, tel) };
+    },
+    { permission: SEO_MODULE_PERMISSIONS.audit, methods: ["POST"] },
+  );
+  registerRoute(
+    "v1/refresh-plan",
+    async (ctx: SeoPluginContext) => {
+      const denied = await requireSeoCapFor(ctx, "audit");
+      if (denied) {
+        return new Response(denied.body, {
+          status: denied.status,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const [idx, tel] = await Promise.all([
+        loadLinkIndex(ctx),
+        loadTelemetrySnapshot(ctx),
+      ]);
+      return new Response(
+        JSON.stringify({ success: true, ...buildContentRefreshPlan(idx, tel) }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    },
+    { permission: SEO_MODULE_PERMISSIONS.audit, response: "raw", methods: ["GET", "POST"] },
   );
   registerRoute(
     "v1/cannibalization",

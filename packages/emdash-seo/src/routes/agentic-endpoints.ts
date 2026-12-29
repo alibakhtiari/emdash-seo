@@ -28,6 +28,8 @@ import {
   scoreQuestionOpportunity,
 } from "../engine/seo-geo-skill.js";
 import { requireSeoCapFor } from "../engine/auth.js";
+import { buildSeoHttpHeaders } from "../engine/http-seo-headers.js";
+import { auditGeoCitationReadiness } from "../engine/geo-citation-readiness.js";
 
 const ADMIN_COLLECTION_RE = /^(_emdash|api)(\/|$)/i;
 
@@ -246,6 +248,7 @@ export async function handleMarkdownRepresentation(
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
       "Cache-Control": "public, max-age=3600",
+      ...buildSeoHttpHeaders({ canonicalUrl: canonical }),
     },
   });
 }
@@ -382,7 +385,15 @@ export async function handleCompositeGeoAudit(
     title: body.title,
     allowEmDashes: Boolean(body.allowEmDashes),
   });
-  return jsonRes({ success: true, geoReport: report, antiSlop });
+  const citationReadiness = auditGeoCitationReadiness(content, {
+    dateModified: body.dateModified,
+  });
+  return jsonRes({
+    success: true,
+    geoReport: report,
+    antiSlop,
+    citationReadiness,
+  });
 }
 
 /**

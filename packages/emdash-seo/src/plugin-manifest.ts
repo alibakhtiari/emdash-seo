@@ -175,4 +175,10 @@ export const EMDASH_SEO_MCP_TOOLS = {
         .optional(),
     }),
   },
+  plan_content_refresh: {
+    route: "mcp/refresh-plan",
+    description:
+      "Generate a prioritized P0/P1/P2 content refresh queue combining GSC striking-distance queries, cannibalization, orphan status, and content age.",
+    input: z.object({}),
+  },
 } as const;

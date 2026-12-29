@@ -1,6 +1,13 @@
 import type { SeoPluginContext, SeoPluginOptions } from "../types.js";
 import { analyzeContent } from "../engine/content-analyzer.js";
 import { auditGeoAeo } from "../engine/geo-aeo-analyzer.js";
+import { auditGeoCitationReadiness } from "../engine/geo-citation-readiness.js";
+import {
+  evaluateSerpPixelFit,
+  truncateToPixelWidth,
+  SERP_TITLE_MAX_PX,
+  SERP_DESC_DESKTOP_MAX_PX,
+} from "../engine/serp-pixel-width.js";
 import { inferSchemaType } from "../engine/schema-nodes.js";
 import { requireSeoCapFor } from "../engine/auth.js";
 
@@ -37,8 +44,7 @@ function readDraftFields(ctx: SeoPluginContext): {
 
 /**
  * EmDash 1.8.0 `admin.editorPanels` handler (`editor/panel`).
- * Evaluates the live unsaved draft snapshot via `PluginEditorDraftAccess`
- * without requiring client-side DOM scraping.
+ * Evaluates live unsaved drafts with SEO score, GEO/AEO citability, and pixel-accurate SERP width.
  */
 export async function handleEditorSeoPanel(
   ctx: SeoPluginContext,
@@ -62,6 +68,8 @@ export async function handleEditorSeoPanel(
     focusKeyword: d.focusKeyword,
     excerpt: d.excerpt,
   });
+  const citationReadiness = auditGeoCitationReadiness(d.content);
+  const serpPixelFit = evaluateSerpPixelFit(d.title, d.excerpt);
 
   const failedChecks = analysis.checks
     .filter((c) => !c.passed)
@@ -74,6 +82,8 @@ export async function handleEditorSeoPanel(
     seoGrade: analysis.grade,
     geoScore: geo.geo.score,
     aeoScore: geo.aeo.score,
+    citationReadiness,
+    serpPixelFit,
     wordCount: analysis.metrics.wordCount,
     schemaType: inferSchemaType(`/${d.collection}/${d.slug}`),
     issues: failedChecks,
@@ -82,8 +92,7 @@ export async function handleEditorSeoPanel(
 
 /**
  * EmDash 1.8.0 `admin.editorActions` handler (`editor/autofill`).
- * Synthesizes clean SEO meta title, description, and schema type from the
- * live draft snapshot and returns an EditorDraftPatchEffect-compatible patch.
+ * Synthesizes pixel-safe SEO meta title, description, and schema type from live drafts.
  */
 export async function handleEditorAutofillAction(
   ctx: SeoPluginContext,
@@ -101,16 +110,15 @@ export async function handleEditorAutofillAction(
 
   const sep = options.defaultSeparator || " | ";
   const baseTitle = d.title || "Untitled";
-  const maxBase = Math.max(20, 60 - sep.length - options.siteName.length);
-  const metaTitle =
-    baseTitle.length <= maxBase
-      ? `${baseTitle}${sep}${options.siteName}`
-      : `${baseTitle.slice(0, 57).trim()}...`;
+  const withBrand = `${baseTitle}${sep}${options.siteName}`;
+  const metaTitle = truncateToPixelWidth(withBrand, SERP_TITLE_MAX_PX, 20);
 
-  const rawDesc = d.excerpt || plain.slice(0, 160);
-  const metaDescription =
-    rawDesc.length > 158 ? `${rawDesc.slice(0, 155).trim()}...` : rawDesc;
-
+  const rawDesc = d.excerpt || plain.slice(0, 220);
+  const metaDescription = truncateToPixelWidth(
+    rawDesc,
+    SERP_DESC_DESKTOP_MAX_PX,
+    14,
+  );
   const schemaType = inferSchemaType(`/${d.collection}/${d.slug}`);
 
   return {
@@ -127,6 +135,7 @@ export async function handleEditorAutofillAction(
       metaDescription,
       schemaType,
       focusKeyword: d.focusKeyword || undefined,
+      serpPixelFit: evaluateSerpPixelFit(metaTitle, metaDescription),
     },
   };
 }
