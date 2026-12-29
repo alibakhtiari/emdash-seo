@@ -23,7 +23,12 @@ import {
 import { buildContentRefreshPlan } from "../engine/refresh-planner.js";
 import { auditCrawlBudget } from "../engine/crawl-budget-auditor.js";
 import { validateSchemaGraph } from "../engine/schema-validator.js";
-import { loadRedirectRules } from "./api-v1/state.js";
+import { flattenRedirectChains } from "../engine/redirect-flattener.js";
+import {
+  loadRedirectRules,
+  persistRedirectRules,
+  v1RedirectRules,
+} from "./api-v1/state.js";
 import type { RegisterRouteFn } from "./settings-routes.js";
 
 /**
@@ -199,6 +204,54 @@ export function registerMcpAndProRoutes(
       );
     },
     { permission: auditPerm, response: "raw", methods: ["GET", "POST"] },
+  );
+
+  const runFlattenRedirects = async (ctx: SeoPluginContext) => {
+    const input = (ctx?.input || {}) as { dryRun?: boolean };
+    const dryRun = Boolean(input.dryRun);
+    const rules = await loadRedirectRules(ctx);
+    const report = flattenRedirectChains(rules);
+    if (!dryRun && report.flattenedCount > 0) {
+      v1RedirectRules.splice(0, v1RedirectRules.length, ...report.rules);
+      await persistRedirectRules(ctx);
+    }
+    return {
+      dryRun,
+      flattenedCount: report.flattenedCount,
+      changes: report.changes,
+      loopsDetected: report.loopsDetected,
+    };
+  };
+
+  registerRoute(
+    "mcp/redirects-flatten",
+    async (ctx: SeoPluginContext) => {
+      const denied = await requireSeoCapFor(ctx, "redirects");
+      if (denied) return { ok: false, error: "Forbidden" };
+      return { ok: true, ...(await runFlattenRedirects(ctx)) };
+    },
+    { permission: SEO_MODULE_PERMISSIONS.redirects, methods: ["POST"] },
+  );
+  registerRoute(
+    "v1/redirects/flatten",
+    async (ctx: SeoPluginContext) => {
+      const denied = await requireSeoCapFor(ctx, "redirects");
+      if (denied) {
+        return new Response(denied.body, {
+          status: denied.status,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({ success: true, ...(await runFlattenRedirects(ctx)) }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    },
+    {
+      permission: SEO_MODULE_PERMISSIONS.redirects,
+      response: "raw",
+      methods: ["POST"],
+    },
   );
 
   registerRoute(

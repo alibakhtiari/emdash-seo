@@ -66,6 +66,11 @@ export {
   type CrawlBudgetAuditReport,
 } from "./engine/crawl-budget-auditor.js";
 export {
+  flattenRedirectChains,
+  type FlattenedRedirectChange,
+  type RedirectFlattenReport,
+} from "./engine/redirect-flattener.js";
+export {
   handleAutoSlugRedirect,
   type AutoRedirectResult,
 } from "./engine/slug-redirect.js";

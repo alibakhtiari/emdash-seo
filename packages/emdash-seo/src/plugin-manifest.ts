@@ -197,4 +197,12 @@ export const EMDASH_SEO_MCP_TOOLS = {
       }),
     }),
   },
+  flatten_redirect_chains: {
+    route: "mcp/redirects-flatten",
+    description:
+      "Collapse multi-hop exact-match redirect chains (A -> B -> C) into single-hop redirects (A -> C) while preserving 410/451 rules and preventing loops.",
+    input: z.object({
+      dryRun: z.boolean().optional(),
+    }),
+  },
 } as const;
