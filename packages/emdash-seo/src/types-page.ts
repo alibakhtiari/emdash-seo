@@ -29,7 +29,7 @@ export type PageMetadataContribution =
   | { kind: "meta"; name: string; content: string }
   | { kind: "property"; property: string; content: string }
   | { kind: "link"; rel: string; href: string; hreflang?: string; key?: string }
-  | { kind: "jsonld"; id: string; graph: Record<string, any> };
+  | { kind: "jsonld"; id: string; graph: Record<string, unknown> };
 
 export interface PageMetadataEvent {
   page: {
@@ -42,11 +42,18 @@ export interface PageMetadataEvent {
     siteName?: string;
     locale?: string;
     kind?: "content" | "index" | "archive" | "custom";
+    preview?: boolean;
+    breadcrumbs?: BreadcrumbItem[];
+    siteUrl?: string;
     seo?: {
       metaTitle?: string;
       metaDescription?: string;
+      title?: string;
+      description?: string;
+      canonical?: string;
       ogDescription?: string;
       ogTitle?: string;
+      ogImage?: string;
       ogType?: "website" | "article" | "service" | "product";
       robots?: string;
       noIndex?: boolean;
@@ -68,8 +75,15 @@ export interface PageMetadataEvent {
     content?: {
       id: string;
       collection: string;
-      slug?: string;
-      data?: Record<string, any>;
+      slug?: string | null;
+      data?: Record<string, unknown>;
+      seo?: {
+        title?: string | null;
+        description?: string | null;
+        image?: string | null;
+        canonical?: string | null;
+        noIndex?: boolean;
+      };
     };
     articleMeta?: {
       publishedTime?: string;

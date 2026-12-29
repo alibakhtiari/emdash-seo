@@ -56,7 +56,7 @@ export function extractEditorDomSnapshot(): EditorDomSnapshot {
       content =
         editorEl.innerText ||
         editorEl.textContent ||
-        (editorEl as any).value ||
+        (editorEl as HTMLInputElement).value ||
         "";
 
       // Extract headings

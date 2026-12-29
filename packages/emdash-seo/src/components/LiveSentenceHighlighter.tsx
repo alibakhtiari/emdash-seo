@@ -1,4 +1,5 @@
 import * as React from "react";
+import { HighlighterHeader } from "./HighlighterHeader.js";
 import type {
   DetailedReadabilityReport,
   SentenceAnalysis,
@@ -154,124 +155,11 @@ export function LiveSentenceHighlighter({
         ...style,
       }}
     >
-      {/* Top Header & Readability Stat Badges */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          paddingBottom: "1rem",
-          borderBottom:
-            "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))",
-          marginBottom: "1rem",
-        }}
-      >
-        <div>
-          <h2
-            style={{
-              margin: 0,
-              fontSize: "1.125rem",
-              fontWeight: 700,
-              color: "var(--text-color-kumo-strong, #ffffff)",
-            }}
-          >
-            Live Hemingway Readability Analyzer
-          </h2>
-          <span
-            style={{
-              fontSize: "0.8125rem",
-              color: "var(--text-color-kumo-subtle, #a0a0a0)",
-            }}
-          >
-            Real-time sentence rhythm, cognitive load, and passive voice
-            auditing (debounced 150ms).
-          </span>
-        </div>
-
-        {/* View Mode Switcher */}
-        {showEditor && (
-          <div
-            style={{
-              display: "flex",
-              gap: 4,
-              background: "var(--color-kumo-recessed, #141414)",
-              padding: 3,
-              borderRadius: 6,
-              border:
-                "1px solid var(--color-kumo-line, rgba(255, 255, 255, 0.1))",
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode("split")}
-              style={{
-                border: "none",
-                background:
-                  viewMode === "split"
-                    ? "var(--color-kumo-contrast, #ffffff)"
-                    : "transparent",
-                color:
-                  viewMode === "split"
-                    ? "var(--color-kumo-canvas, #000000)"
-                    : "var(--text-color-kumo-subtle, #a0a0a0)",
-                fontWeight: viewMode === "split" ? 600 : 400,
-                fontSize: "0.75rem",
-                padding: "4px 10px",
-                borderRadius: 4,
-                cursor: "pointer",
-              }}
-            >
-              Side-by-Side
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("editor")}
-              style={{
-                border: "none",
-                background:
-                  viewMode === "editor"
-                    ? "var(--color-kumo-contrast, #ffffff)"
-                    : "transparent",
-                color:
-                  viewMode === "editor"
-                    ? "var(--color-kumo-canvas, #000000)"
-                    : "var(--text-color-kumo-subtle, #a0a0a0)",
-                fontWeight: viewMode === "editor" ? 600 : 400,
-                fontSize: "0.75rem",
-                padding: "4px 10px",
-                borderRadius: 4,
-                cursor: "pointer",
-              }}
-            >
-              Editor Only
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("preview")}
-              style={{
-                border: "none",
-                background:
-                  viewMode === "preview"
-                    ? "var(--color-kumo-contrast, #ffffff)"
-                    : "transparent",
-                color:
-                  viewMode === "preview"
-                    ? "var(--color-kumo-canvas, #000000)"
-                    : "var(--text-color-kumo-subtle, #a0a0a0)",
-                fontWeight: viewMode === "preview" ? 600 : 400,
-                fontSize: "0.75rem",
-                padding: "4px 10px",
-                borderRadius: 4,
-                cursor: "pointer",
-              }}
-            >
-              Highlights Only
-            </button>
-          </div>
-        )}
-      </div>
+      <HighlighterHeader
+        showEditor={showEditor}
+        viewMode={viewMode}
+        onChangeViewMode={setViewMode}
+      />
 
       {/* Readability Gauge & Stat Pills Bar */}
       <ReadabilityMetricsBar report={report} />

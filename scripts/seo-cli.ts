@@ -32,6 +32,7 @@ import {
   type BlogIntentId,
   type SeoPluginOptions,
 } from "../packages/emdash-seo/src/index.js";
+import type { SeoContentEntry } from "../packages/emdash-seo/src/types.js";
 
 interface CliArgs {
   command: string;
@@ -87,7 +88,7 @@ function loadSeedEntries(): Array<{
   id: string;
   collection: string;
   slug: string;
-  data: any;
+  data: NonNullable<SeoContentEntry["data"]>;
 }> {
   const seedPath = path.resolve(process.cwd(), "seed/seed.json");
   if (!fs.existsSync(seedPath)) {
@@ -102,17 +103,20 @@ function loadSeedEntries(): Array<{
       id: string;
       collection: string;
       slug: string;
-      data: any;
+      data: NonNullable<SeoContentEntry["data"]>;
     }> = [];
 
-    for (const [colName, colEntries] of Object.entries<any[]>(content)) {
+    for (const [colName, colEntries] of Object.entries<
+      Array<Record<string, unknown>>
+    >(content)) {
       if (Array.isArray(colEntries)) {
         for (const entry of colEntries) {
+          const slug = String(entry.slug || "");
           entries.push({
-            id: entry.id || `${colName}-${entry.slug}`,
+            id: String(entry.id || `${colName}-${slug}`),
             collection: colName,
-            slug: entry.slug,
-            data: entry.data || {},
+            slug,
+            data: (entry.data as NonNullable<SeoContentEntry["data"]>) || {},
           });
         }
       }
@@ -125,13 +129,15 @@ function loadSeedEntries(): Array<{
   }
 }
 
-function extractRawText(portableOrHtml: any): string {
+function extractRawText(portableOrHtml: unknown): string {
   if (typeof portableOrHtml === "string") return portableOrHtml;
   if (Array.isArray(portableOrHtml)) {
     return portableOrHtml
       .map((block) => {
         if (block?.children && Array.isArray(block.children)) {
-          return block.children.map((c: any) => c.text || "").join(" ");
+          return block.children
+            .map((c: { text?: string }) => c.text || "")
+            .join(" ");
         }
         return "";
       })
@@ -234,7 +240,10 @@ async function runBlogAuditCommand(cli: CliArgs): Promise<number> {
         entry.data?.seo?.metaDescription || entry.data.excerpt || "",
       content: extractRawText(entry.data.content),
       focusKeywords: entry.data?.seo?.focusKeywords || [],
-      authorName: entry.data?.author || "Editorial Team",
+      authorName:
+        (typeof entry.data?.author === "string"
+          ? entry.data.author
+          : entry.data?.author?.name) || "Editorial Team",
     });
     total += res.totalScore;
     if (res.readyToPublish) pass90++;

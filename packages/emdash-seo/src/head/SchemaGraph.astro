@@ -97,7 +97,11 @@ const schemaData = buildConnectedSchemaGraph({
   navigationItems,
 });
 
-const jsonLd = JSON.stringify(schemaData);
+const jsonLd = JSON.stringify(schemaData)
+  .replace(/</g, '\\u003c')
+  .replace(/>/g, '\\u003e')
+  .replace(/\u2028/g, '\\u2028')
+  .replace(/\u2029/g, '\\u2029');
 ---
 
 <script type="application/ld+json" set:html={jsonLd} />

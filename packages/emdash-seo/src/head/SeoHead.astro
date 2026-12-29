@@ -2,7 +2,7 @@
 import OpenGraph from './OpenGraph.astro';
 import SchemaGraph from './SchemaGraph.astro';
 import { DEFAULT_OPTIONS, DEFAULT_LOCAL_BUSINESS, resolveSeoVariables } from '../config.js';
-import type { EntrySeoMetadata, LocalBusinessInfo, AuthorProfile, HowToStep, SeoSiteVerification, SeoArchiveNoindex } from '../types.js';
+import type { EntrySeoMetadata, LocalBusinessInfo, AuthorProfile, HowToStep, SeoSiteVerification, SeoArchiveNoindex, SeoContentEntry } from '../types.js';
 import { generateAutoBreadcrumbs, type BreadcrumbItem } from '../engine/breadcrumbs.js';
 import { extractTableOfContents, type TocItem } from '../engine/toc-extractor.js';
 import { extractFaqsFromContent } from '../importers/rankmath-importer.js';
@@ -10,7 +10,7 @@ import { cleanOgTitle, generateRobotsDirective, extractTaxonomyTerms } from '../
 import type { AlternateLink } from '../engine/hreflang.js';
 
 interface Props {
-  entry?: any;
+  entry?: SeoContentEntry;
   title?: string;
   description?: string;
   image?: string;

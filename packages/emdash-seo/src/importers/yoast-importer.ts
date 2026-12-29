@@ -1,10 +1,16 @@
 import type { EntrySeoMetadata } from "../types.js";
 
-export function parseYoastMeta(rawMeta: Record<string, any>): EntrySeoMetadata {
-  const metaTitle = rawMeta["_yoast_wpseo_title"] || "";
-  const metaDescription = rawMeta["_yoast_wpseo_metadesc"] || "";
-  const focusKeyword = rawMeta["_yoast_wpseo_focuskw"] || "";
-  const canonicalUrl = rawMeta["_yoast_wpseo_canonical"] || undefined;
+function asOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value ? value : undefined;
+}
+
+export function parseYoastMeta(
+  rawMeta: Record<string, unknown>,
+): EntrySeoMetadata {
+  const metaTitle = asOptionalString(rawMeta["_yoast_wpseo_title"]);
+  const metaDescription = asOptionalString(rawMeta["_yoast_wpseo_metadesc"]);
+  const focusKeyword = asOptionalString(rawMeta["_yoast_wpseo_focuskw"]) || "";
+  const canonicalUrl = asOptionalString(rawMeta["_yoast_wpseo_canonical"]);
 
   const noIndex =
     rawMeta["_yoast_wpseo_meta-robots-noindex"] === "1" ||
@@ -19,34 +25,34 @@ export function parseYoastMeta(rawMeta: Record<string, any>): EntrySeoMetadata {
     rawMeta["_yoast_wpseo_meta_robots_nofollow"] === 1;
 
   const ogTitle =
-    rawMeta["_yoast_wpseo_opengraph-title"] ||
-    rawMeta["_yoast_wpseo_opengraph_title"] ||
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph-title"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph_title"]) ||
     undefined;
   const ogDescription =
-    rawMeta["_yoast_wpseo_opengraph-description"] ||
-    rawMeta["_yoast_wpseo_opengraph_description"] ||
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph-description"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph_description"]) ||
     undefined;
   const ogImage =
-    rawMeta["_yoast_wpseo_opengraph-image"] ||
-    rawMeta["_yoast_wpseo_opengraph_image"] ||
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph-image"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph_image"]) ||
     undefined;
 
   const twitterTitle =
-    rawMeta["_yoast_wpseo_twitter-title"] ||
-    rawMeta["_yoast_wpseo_twitter_title"] ||
+    asOptionalString(rawMeta["_yoast_wpseo_twitter-title"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_twitter_title"]) ||
     undefined;
   const twitterDescription =
-    rawMeta["_yoast_wpseo_twitter-description"] ||
-    rawMeta["_yoast_wpseo_twitter_description"] ||
+    asOptionalString(rawMeta["_yoast_wpseo_twitter-description"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_twitter_description"]) ||
     undefined;
   const twitterImage =
-    rawMeta["_yoast_wpseo_twitter-image"] ||
-    rawMeta["_yoast_wpseo_twitter_image"] ||
+    asOptionalString(rawMeta["_yoast_wpseo_twitter-image"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_twitter_image"]) ||
     undefined;
 
   return {
-    metaTitle: metaTitle || undefined,
-    metaDescription: metaDescription || undefined,
+    metaTitle,
+    metaDescription,
     canonicalUrl,
     focusKeywords: focusKeyword ? [focusKeyword.trim()] : [],
     noIndex,

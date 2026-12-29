@@ -89,25 +89,23 @@ const schema = buildConnectedSchemaGraph({
 
 console.log(`Schema Context: ${schema["@context"]}`);
 console.log(
-  `Generated Nodes: ${schema["@graph"].map((n: any) => n["@type"]).join(" | ")}`,
+  `Generated Nodes: ${schema["@graph"].map((n) => n["@type"]).join(" | ")}`,
 );
 
 // Verify BreadcrumbList node
-const bNode = schema["@graph"].find(
-  (n: any) => n["@type"] === "BreadcrumbList",
-);
+const bNode = schema["@graph"].find((n) => n["@type"] === "BreadcrumbList");
 console.log(`BreadcrumbList Items: ${bNode?.itemListElement?.length || 0}`);
 
 // Verify ItemList (TOC) node
 const tocNode = schema["@graph"].find(
-  (n: any) => n["@type"] === "ItemList" && n.name === "Table of Contents",
+  (n) => n["@type"] === "ItemList" && n.name === "Table of Contents",
 );
 console.log(
   `Table of Contents Schema Items: ${tocNode?.itemListElement?.length || 0}`,
 );
 
 // Verify FAQPage node
-const faqNode = schema["@graph"].find((n: any) => n["@type"] === "FAQPage");
+const faqNode = schema["@graph"].find((n) => n["@type"] === "FAQPage");
 console.log(`FAQPage Schema Questions: ${faqNode?.mainEntity?.length || 0}`);
 
 console.log("\nALL EXTENDED VERIFICATION TESTS PASSED!");

@@ -5,7 +5,9 @@
 
 import type { EntrySeoMetadata } from "../types.js";
 
-export function parseTsfMeta(rawMeta: Record<string, any>): EntrySeoMetadata {
+export function parseTsfMeta(
+  rawMeta: Record<string, unknown>,
+): EntrySeoMetadata {
   const metaTitle = rawMeta["_genesis_title"] || "";
   const metaDescription = rawMeta["_genesis_description"] || "";
   const canonicalUrl = rawMeta["_genesis_canonical_uri"] || undefined;

@@ -16,13 +16,18 @@ function splitKeywords(raw: unknown): string[] {
   return [];
 }
 
+function asOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value ? value : undefined;
+}
+
 export function parseAioseoMeta(
-  rawMeta: Record<string, any>,
+  rawMeta: Record<string, unknown>,
 ): EntrySeoMetadata {
-  const metaTitle = rawMeta["_aioseo_title"] || "";
-  const metaDescription = rawMeta["_aioseo_description"] || "";
+  const metaTitle = asOptionalString(rawMeta["_aioseo_title"]);
+  const metaDescription = asOptionalString(rawMeta["_aioseo_description"]);
   const focusKeywords = splitKeywords(rawMeta["_aioseo_keywords"]);
-  const canonicalUrl = rawMeta["_aioseo_canonical_url"] || undefined;
+  const canonicalUrl =
+    asOptionalString(rawMeta["_aioseo_canonical_url"]) || undefined;
 
   const noIndex =
     isOffFlag(rawMeta["_aioseo_robots_noindex"]) ||
@@ -31,22 +36,23 @@ export function parseAioseoMeta(
     isOffFlag(rawMeta["_aioseo_robots_nofollow"]) ||
     isOffFlag(rawMeta["_aioseo_nofollow"]);
 
-  const ogTitle = rawMeta["_aioseo_og_title"] || undefined;
-  const ogDescription = rawMeta["_aioseo_og_description"] || undefined;
+  const ogTitle = asOptionalString(rawMeta["_aioseo_og_title"]);
+  const ogDescription = asOptionalString(rawMeta["_aioseo_og_description"]);
   const ogImage =
-    rawMeta["_aioseo_og_image_url"] || rawMeta["_aioseo_og_image"] || undefined;
+    asOptionalString(rawMeta["_aioseo_og_image_url"]) ||
+    asOptionalString(rawMeta["_aioseo_og_image"]);
 
-  const twitterTitle = rawMeta["_aioseo_twitter_title"] || undefined;
-  const twitterDescription =
-    rawMeta["_aioseo_twitter_description"] || undefined;
+  const twitterTitle = asOptionalString(rawMeta["_aioseo_twitter_title"]);
+  const twitterDescription = asOptionalString(
+    rawMeta["_aioseo_twitter_description"],
+  );
   const twitterImage =
-    rawMeta["_aioseo_twitter_image_url"] ||
-    rawMeta["_aioseo_twitter_image"] ||
-    undefined;
+    asOptionalString(rawMeta["_aioseo_twitter_image_url"]) ||
+    asOptionalString(rawMeta["_aioseo_twitter_image"]);
 
   return {
-    metaTitle: metaTitle || undefined,
-    metaDescription: metaDescription || undefined,
+    metaTitle,
+    metaDescription,
     canonicalUrl,
     focusKeywords,
     noIndex,

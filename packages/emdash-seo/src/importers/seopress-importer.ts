@@ -16,19 +16,27 @@ function splitKeywords(raw: unknown): string[] {
   return [];
 }
 
+function asOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value ? value : undefined;
+}
+
 export function parseSeopressMeta(
-  rawMeta: Record<string, any>,
+  rawMeta: Record<string, unknown>,
 ): EntrySeoMetadata {
   const metaTitle =
-    rawMeta["_seopress_titles_title"] || rawMeta["_seopress_title"] || "";
+    asOptionalString(rawMeta["_seopress_titles_title"]) ||
+    asOptionalString(rawMeta["_seopress_title"]) ||
+    "";
   const metaDescription =
-    rawMeta["_seopress_titles_desc"] || rawMeta["_seopress_description"] || "";
+    asOptionalString(rawMeta["_seopress_titles_desc"]) ||
+    asOptionalString(rawMeta["_seopress_description"]) ||
+    "";
   const focusKeywords = splitKeywords(
     rawMeta["_seopress_analysis_target_kw"] || rawMeta["_seopress_target_kw"],
   );
   const canonicalUrl =
-    rawMeta["_seopress_titles_canonical"] ||
-    rawMeta["_seopress_canonical"] ||
+    asOptionalString(rawMeta["_seopress_titles_canonical"]) ||
+    asOptionalString(rawMeta["_seopress_canonical"]) ||
     undefined;
 
   const noIndex =
@@ -38,14 +46,19 @@ export function parseSeopressMeta(
     isOffFlag(rawMeta["_seopress_robots_follow"]) ||
     isOffFlag(rawMeta["_seopress_nofollow"]);
 
-  const ogTitle = rawMeta["_seopress_social_og_title"] || undefined;
-  const ogDescription = rawMeta["_seopress_social_og_desc"] || undefined;
-  const ogImage = rawMeta["_seopress_social_og_img"] || undefined;
+  const ogTitle = asOptionalString(rawMeta["_seopress_social_og_title"]);
+  const ogDescription = asOptionalString(rawMeta["_seopress_social_og_desc"]);
+  const ogImage = asOptionalString(rawMeta["_seopress_social_og_img"]);
 
-  const twitterTitle = rawMeta["_seopress_social_twitter_title"] || undefined;
-  const twitterDescription =
-    rawMeta["_seopress_social_twitter_desc"] || undefined;
-  const twitterImage = rawMeta["_seopress_social_twitter_img"] || undefined;
+  const twitterTitle = asOptionalString(
+    rawMeta["_seopress_social_twitter_title"],
+  );
+  const twitterDescription = asOptionalString(
+    rawMeta["_seopress_social_twitter_desc"],
+  );
+  const twitterImage = asOptionalString(
+    rawMeta["_seopress_social_twitter_img"],
+  );
 
   return {
     metaTitle: metaTitle || undefined,

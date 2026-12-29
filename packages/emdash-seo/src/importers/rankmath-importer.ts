@@ -1,13 +1,21 @@
 import type { EntrySeoMetadata, FaqItem } from "../types.js";
 
+function asOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value ? value : undefined;
+}
+
 export function parseRankMathMeta(
-  rawMeta: Record<string, any>,
+  rawMeta: Record<string, unknown>,
   postContent = "",
 ): EntrySeoMetadata {
   const metaTitle =
-    rawMeta["rank_math_title"] || rawMeta["_yoast_wpseo_title"] || "";
+    asOptionalString(rawMeta["rank_math_title"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_title"]) ||
+    "";
   const metaDescription =
-    rawMeta["rank_math_description"] || rawMeta["_yoast_wpseo_metadesc"] || "";
+    asOptionalString(rawMeta["rank_math_description"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_metadesc"]) ||
+    "";
 
   // Focus keywords (comma-separated or single string or array)
   let focusKeywords: string[] = [];
@@ -24,8 +32,8 @@ export function parseRankMathMeta(
 
   // Robots directives
   const rawRobots = rawMeta["rank_math_robots"] || [];
-  const robotsArray = Array.isArray(rawRobots)
-    ? rawRobots
+  const robotsArray: string[] = Array.isArray(rawRobots)
+    ? rawRobots.map((r) => String(r).trim())
     : typeof rawRobots === "string"
       ? rawRobots.split(",").map((s) => s.trim())
       : [];
@@ -46,36 +54,36 @@ export function parseRankMathMeta(
 
   // Canonical URL
   const canonicalUrl =
-    rawMeta["rank_math_canonical_url"] ||
-    rawMeta["_yoast_wpseo_canonical"] ||
+    asOptionalString(rawMeta["rank_math_canonical_url"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_canonical"]) ||
     undefined;
 
   // OpenGraph & Social
   const ogTitle =
-    rawMeta["rank_math_facebook_title"] ||
-    rawMeta["_yoast_wpseo_opengraph-title"] ||
+    asOptionalString(rawMeta["rank_math_facebook_title"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph-title"]) ||
     undefined;
   const ogDescription =
-    rawMeta["rank_math_facebook_description"] ||
-    rawMeta["_yoast_wpseo_opengraph-description"] ||
+    asOptionalString(rawMeta["rank_math_facebook_description"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph-description"]) ||
     undefined;
   const ogImage =
-    rawMeta["rank_math_facebook_image"] ||
-    rawMeta["_yoast_wpseo_opengraph-image"] ||
+    asOptionalString(rawMeta["rank_math_facebook_image"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph-image"]) ||
     undefined;
 
   // Twitter
   const twitterTitle =
-    rawMeta["rank_math_twitter_title"] ||
-    rawMeta["_yoast_wpseo_twitter-title"] ||
+    asOptionalString(rawMeta["rank_math_twitter_title"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_twitter-title"]) ||
     undefined;
   const twitterDescription =
-    rawMeta["rank_math_twitter_description"] ||
-    rawMeta["_yoast_wpseo_twitter-description"] ||
+    asOptionalString(rawMeta["rank_math_twitter_description"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_twitter-description"]) ||
     undefined;
   const twitterImage =
-    rawMeta["rank_math_twitter_image"] ||
-    rawMeta["_yoast_wpseo_twitter-image"] ||
+    asOptionalString(rawMeta["rank_math_twitter_image"]) ||
+    asOptionalString(rawMeta["_yoast_wpseo_twitter-image"]) ||
     undefined;
 
   // Schema Type
@@ -159,7 +167,7 @@ const RANKMATH_TEMPLATE_MAP: Array<
  * `rank_math_settings.titles`) onto plugin title/description templates.
  * Unknown/empty keys are skipped; result merges over caller defaults.
  */
-export function parseRankMathTitlesOptions(titles: Record<string, any>): {
+export function parseRankMathTitlesOptions(titles: Record<string, unknown>): {
   titleTemplates: Record<string, string>;
   descriptionTemplates: Record<string, string>;
 } {
@@ -183,8 +191,8 @@ export function parseRankMathTitlesOptions(titles: Record<string, any>): {
  * onto SeoPluginOptions (separator, archiveNoindex, verification codes, breadcrumbs).
  */
 export function parseRankMathGeneralOptions(
-  general: Record<string, any> = {},
-  titles: Record<string, any> = {},
+  general: Record<string, unknown> = {},
+  titles: Record<string, unknown> = {},
 ): {
   defaultSeparator?: string;
   archiveNoindex: Record<string, boolean>;

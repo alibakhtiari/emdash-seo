@@ -103,7 +103,7 @@ export interface ResolveVariablesContext {
   page?: string | number;
   postTypePlural?: string;
   parentTitle?: string;
-  customFields?: Record<string, any>;
+  customFields?: Record<string, unknown>;
 }
 
 /**
@@ -157,9 +157,13 @@ export function resolveSeoVariables(
   });
 
   // Clean double spaces or leading/trailing separators
-  return result
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(new RegExp(`^\\${separator.trim()}\\s*`), "")
-    .replace(new RegExp(`\\s*\\${separator.trim()}$`), "");
+  let cleaned = result.replace(/\s+/g, " ").trim();
+  const trimmedSep = separator.trim();
+  if (trimmedSep) {
+    const escapedSep = trimmedSep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    cleaned = cleaned
+      .replace(new RegExp(`^${escapedSep}\\s*`), "")
+      .replace(new RegExp(`\\s*${escapedSep}$`), "");
+  }
+  return cleaned;
 }
