@@ -1,5 +1,5 @@
 /**
- * Rank Math PRO Multi-Keyword Distribution & Over-Optimization (Stuffing) Analyzer.
+ * Multi-Keyword Distribution & Over-Optimization (Stuffing) Analyzer.
  * Evaluates primary + up to 4 secondary focus keywords across title, slug, opening 10%,
  * H2/H3 headings, and body density (optimal 0.5%-2.5%, warns above 3.0% stuffing).
  */

@@ -1,5 +1,5 @@
 /**
- * Public barrel for Rank Math PRO / Yoast Premium & EmDash 1.8.0 SEO/AEO/GEO engines.
+ * Public barrel for Advanced SEO, AEO, and GEO engines (EmDash 1.8.0).
  */
 export {
   renderSitemapIndex,

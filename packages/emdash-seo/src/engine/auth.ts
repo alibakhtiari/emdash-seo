@@ -54,7 +54,7 @@ export type SeoManageModule =
   "settings" | "redirects" | "audit" | "meta" | "indexnow" | "links";
 
 /**
- * Per-module capability check (RankMath-style role matrix, minimal):
+ * Per-module capability check (role-based module access matrix, minimal):
  * admins manage everything; editors manage everything except settings.
  */
 export function canManageModule(

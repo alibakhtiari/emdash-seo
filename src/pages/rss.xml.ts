@@ -33,7 +33,7 @@ export const GET: APIRoute = async ({ request, site, url }) => {
       const safePostUrl = escapeXml(postUrl);
       const title = escapeXml(post.data.title || "Untitled");
       const excerpt = escapeXml(post.data.excerpt || "");
-      // Yoast SEO Premium-style canonical backlink attribution footer for RSS syndication
+      // Canonical backlink attribution footer for RSS syndication
       const attribution = escapeXml(
         `<p>The post <a href="${postUrl}">${post.data.title || "Untitled"}</a> appeared first on <a href="${siteUrl.href}">${siteTitle}</a>.</p>`,
       );

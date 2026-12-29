@@ -28,7 +28,7 @@ function daysSince(iso?: string, nowMs = Date.now()): number {
 }
 
 /**
- * Rank Math PRO / Yoast Premium Content Refresh Planner.
+ * Content Refresh Planner.
  * Combines GSC striking-distance queries (pos 4-20), KV link/cannibalization index,
  * and content age into a prioritized P0/P1/P2 refresh queue.
  */

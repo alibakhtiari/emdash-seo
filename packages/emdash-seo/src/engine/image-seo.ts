@@ -1,5 +1,5 @@
 /**
- * Rank Math PRO Image SEO & Core Web Vitals (LCP / CLS) Optimizer.
+ * Image SEO & Core Web Vitals (LCP / CLS) Optimizer.
  * - Generates clean, human-readable alt text from image filenames (stripping hashes/dimensions)
  * - Audits <img> tags for missing alt, missing width/height (CLS), missing decoding="async",
  *   and hero LCP fetchpriority="high" vs below-the-fold loading="lazy".

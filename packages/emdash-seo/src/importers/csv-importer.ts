@@ -50,7 +50,7 @@ function isOffFlag(v: string): boolean {
 }
 
 /**
- * Parses a generic SEO CSV export (Rank Math / Yoast / Screaming Frog style)
+ * Parses a generic SEO CSV export (legacy WordPress / crawler export style)
  * into URL-keyed EntrySeoMetadata rows. Zero dependencies.
  */
 export function parseSeoCsv(csv: string): SeoCsvRow[] {

@@ -25,7 +25,7 @@ Enterprise Search (SEO), Generative Engine Optimization (GEO), and Answer Engine
 - **Edge Protocol Endpoints (`GET` + `HEAD` + weak `ETag` / `304 Not Modified`):**
   - `/sitemap.xml`, `/sitemap-index.xml`, `/sitemap-news.xml`, `/sitemap.xsl`
   - `/robots.txt`, `/llms.txt`, `/llms-full.txt`, `/schemamap.xml`
-  - `/.well-known/mcp.json`, `/<indexnow-key>.txt`, `/rss.xml` (with Yoast-style canonical backlink attribution)
+  - `/.well-known/mcp.json`, `/<indexnow-key>.txt`, `/rss.xml` (with canonical backlink attribution)
 - **HTTP SEO Headers:** Emits `Link: <canonical>; rel="canonical"` and `X-Robots-Tag` on non-HTML exports (Markdown and RSS).
 
 ### 3. Connected JSON-LD `@graph`, PRO Schemas & Validator

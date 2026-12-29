@@ -76,7 +76,7 @@ export async function pickDirectAnswer(
  * GET /_emdash/api/seo/v1/answers?q=…&collection=&id=
  * Structured Answers API for RAG/LLM clients: direct answer, FAQs, HowTo
  * steps, and citing URLs for one entry (or raw contentHtml POST). No equivalent
- * in RankMath/Yoast. Read-only, public-safe (published content only).
+ * in traditional CMS SEO plugins. Read-only, public-safe (published content only).
  */
 export async function handleSeoAnswers(
   ctx: SeoPluginContext,

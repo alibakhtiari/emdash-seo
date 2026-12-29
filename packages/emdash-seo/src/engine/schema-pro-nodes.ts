@@ -59,7 +59,7 @@ function isHttpUrl(raw?: string): boolean {
   }
 }
 
-/** Rank Math PRO / Google Video Rich Results `VideoObject` node. */
+/** Google Video Rich Results `VideoObject` node. */
 export function buildVideoObjectNode(
   input: VideoSchemaInput,
   canonicalUrl: string,

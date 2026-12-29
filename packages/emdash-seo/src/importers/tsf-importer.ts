@@ -1,6 +1,6 @@
 /**
  * The SEO Framework (TSF / autodescription) WordPress Metadata Importer
- * Completes 5-engine WordPress SEO migration support alongside Rank Math, Yoast, AIOSEO, and SEOPress.
+ * Completes 5-engine legacy WordPress SEO migration support.
  */
 
 import type { EntrySeoMetadata } from "../types.js";

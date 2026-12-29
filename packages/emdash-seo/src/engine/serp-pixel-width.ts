@@ -1,5 +1,5 @@
 /**
- * Pixel-Accurate Google SERP Width Meter (Rank Math PRO / Yoast Premium parity).
+ * Pixel-Accurate Google SERP Width Meter.
  * Uses proportional Arial glyph widths (20px desktop title, 14px desktop description)
  * so narrow glyphs ("i", "l") and wide glyphs ("W", "M") are measured accurately.
  * Zero external dependencies, sub-millisecond on Cloudflare Workers.
