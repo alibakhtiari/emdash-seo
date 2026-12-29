@@ -3,6 +3,7 @@ import { analyzeContent } from "../engine/content-analyzer.js";
 import { auditGeoAeo } from "../engine/geo-aeo-analyzer.js";
 import { auditGeoCitationReadiness } from "../engine/geo-citation-readiness.js";
 import { auditImageSeoAndCwv } from "../engine/image-seo.js";
+import { evaluateKeywordDistribution } from "../engine/keyword-distribution.js";
 import {
   evaluateSerpPixelFit,
   truncateToPixelWidth,
@@ -75,6 +76,12 @@ export async function handleEditorSeoPanel(
     title: d.title,
     focusKeyword: d.focusKeyword,
   });
+  const keywordDistribution = evaluateKeywordDistribution({
+    title: d.title,
+    slug: d.slug,
+    content: d.content,
+    focusKeywords: d.focusKeyword ? [d.focusKeyword] : [],
+  });
 
   const failedChecks = analysis.checks
     .filter((c) => !c.passed)
@@ -90,6 +97,7 @@ export async function handleEditorSeoPanel(
     citationReadiness,
     serpPixelFit,
     imageSeo,
+    keywordDistribution,
     wordCount: analysis.metrics.wordCount,
     schemaType: inferSchemaType(`/${d.collection}/${d.slug}`),
     issues: failedChecks,

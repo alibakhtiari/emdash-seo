@@ -187,4 +187,14 @@ export const EMDASH_SEO_MCP_TOOLS = {
       "Audit sitewide crawl budget for multi-hop redirect chains, duplicate redirect rules, and conflicting AI crawler policies.",
     input: z.object({}),
   },
+  validate_schema: {
+    route: "mcp/schema-validate",
+    description:
+      "Validate a JSON-LD @graph object against Google Rich Results required/recommended properties and internal @id references.",
+    input: z.object({
+      graph: z.object({
+        "@graph": z.array(z.record(z.string(), z.unknown())),
+      }),
+    }),
+  },
 } as const;

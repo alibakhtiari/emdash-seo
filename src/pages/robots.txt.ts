@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { renderRobotsAsync } from "../../packages/emdash-seo/src/routes/robots.js";
+import { renderRobotsAsync } from "@emdash/plugin-seo";
 import { buildSeoEndpointContext, toHeadHandler } from "../utils/seo-endpoint";
 
 export const GET: APIRoute = async ({ request, site, url }) => {

@@ -11,6 +11,11 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./pro": {
+      "types": "./src/exports-pro.ts",
+      "import": "./src/exports-pro.ts",
+      "default": "./src/exports-pro.ts"
+    },
     "./head": {
       "types": "./src/head/SeoHead.astro",
       "import": "./src/head/SeoHead.astro",

@@ -22,6 +22,7 @@ import {
 } from "../engine/link-index.js";
 import { buildContentRefreshPlan } from "../engine/refresh-planner.js";
 import { auditCrawlBudget } from "../engine/crawl-budget-auditor.js";
+import { validateSchemaGraph } from "../engine/schema-validator.js";
 import { loadRedirectRules } from "./api-v1/state.js";
 import type { RegisterRouteFn } from "./settings-routes.js";
 
@@ -97,6 +98,42 @@ export function registerMcpAndProRoutes(
       return { ok: true, ...auditCrawlBudget({ rules, options }) };
     },
     { permission: auditPerm, methods: ["POST"] },
+  );
+  registerRoute(
+    "mcp/schema-validate",
+    async (ctx: SeoPluginContext) => {
+      const denied = await requireSeoCapFor(ctx, "audit");
+      if (denied) return { ok: false, error: "Forbidden" };
+      const input = (ctx?.input || {}) as {
+        graph?: { "@graph"?: Record<string, unknown>[] };
+      };
+      const target =
+        input.graph || (input as { "@graph"?: Record<string, unknown>[] });
+      return { ok: true, ...validateSchemaGraph(target) };
+    },
+    { permission: auditPerm, methods: ["POST"] },
+  );
+  registerRoute(
+    "v1/schema-validate",
+    async (ctx: SeoPluginContext) => {
+      const denied = await requireSeoCapFor(ctx, "audit");
+      if (denied) {
+        return new Response(denied.body, {
+          status: denied.status,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const input = (ctx?.input || {}) as {
+        graph?: { "@graph"?: Record<string, unknown>[] };
+      };
+      const target =
+        input.graph || (input as { "@graph"?: Record<string, unknown>[] });
+      return new Response(
+        JSON.stringify({ success: true, ...validateSchemaGraph(target) }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    },
+    { permission: auditPerm, response: "raw", methods: ["POST"] },
   );
 
   registerRoute(

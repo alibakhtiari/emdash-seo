@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { renderSitemapNews } from "../../packages/emdash-seo/src/routes/sitemap.js";
+import { renderSitemapNews } from "@emdash/plugin-seo";
 import { buildSeoEndpointContext, toHeadHandler } from "../utils/seo-endpoint";
 
 export const GET: APIRoute = async ({ request, site, url }) => {

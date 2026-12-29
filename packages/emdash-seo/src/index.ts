@@ -472,5 +472,6 @@ export function seoPlugin(userOptions: Partial<SeoPluginOptions> = {}) {
 
 export const webabcSeoPlugin = seoPlugin;
 export const webabcPlugin = seoPlugin;
+export * from "./exports-pro.js";
 
 export default seoPlugin;
