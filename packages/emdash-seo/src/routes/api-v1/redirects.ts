@@ -24,16 +24,36 @@ function hitCountField(raw: Record<string, unknown>): { hitCount?: number } {
   return Number.isFinite(n) && n >= 0 ? { hitCount: Math.floor(n) } : {};
 }
 
+const REDOS_NESTED_QUANTIFIER_RE = /\([^)]*[+*]\)[+*{]/;
+
+function isSafeRedirectDestination(dest: string): boolean {
+  if (!dest) return false;
+  if (dest.startsWith("/") && !dest.startsWith("//")) return true;
+  try {
+    const u = new URL(dest);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function normalizeRule(raw: Record<string, unknown>): RedirectRule | null {
   const pattern = String(raw.pattern || raw.from || raw.source || "").trim();
   const destination = String(
     raw.destination || raw.to || raw.target || "",
   ).trim();
-  if (!pattern || !destination) return null;
+  const statusCode = Number(raw.statusCode || raw.type || 301);
+  const isTerminal = statusCode === 410 || statusCode === 451;
+  if (!pattern || (!isTerminal && !isSafeRedirectDestination(destination))) {
+    return null;
+  }
   const comparison = String(
     raw.comparison || raw.matchType || "exact",
   ) as RedirectRule["comparison"];
   if (comparison === "regex") {
+    if (pattern.length > 256 || REDOS_NESTED_QUANTIFIER_RE.test(pattern)) {
+      return null;
+    }
     try {
       new RegExp(pattern);
     } catch {
@@ -50,7 +70,7 @@ function normalizeRule(raw: Record<string, unknown>): RedirectRule | null {
     to: destination,
     comparison,
     matchType: comparison,
-    statusCode: Number(raw.statusCode || raw.type || 301),
+    statusCode,
     status:
       raw.status === "inactive" || raw.enabled === false
         ? "inactive"

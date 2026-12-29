@@ -117,13 +117,20 @@ export async function runSeoDigest(
     // Ignore KV error
   }
 
-  const to = await getSetting(ctx, "digest_email");
-  if (!to || !to.includes("@")) {
+  const rawTo =
+    (await getSetting(ctx, "digest_email")) ??
+    (await getSetting(ctx, "digestEmail"));
+  const to = rawTo?.trim() || "";
+  const validEmail =
+    /^[^\s@<>(),;:"\\[\]\r\n]+@[^\s@<>(),;:"\\[\]\r\n]+\.[^\s@<>(),;:"\\[\]\r\n]+$/.test(
+      to,
+    );
+  if (!validEmail) {
     return {
       ran: true,
       emailed: false,
       healthScore: snapshot.healthScore,
-      reason: "digest_email not set",
+      reason: "digest_email not set or invalid",
     };
   }
   if (!ctx?.email?.send) {
