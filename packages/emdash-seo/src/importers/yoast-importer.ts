@@ -4,6 +4,10 @@ function asOptionalString(value: unknown): string | undefined {
   return typeof value === "string" && value ? value : undefined;
 }
 
+function isTruthyFlag(value: unknown): boolean {
+  return value === "1" || value === 1 || value === true;
+}
+
 export function parseYoastMeta(
   rawMeta: Record<string, unknown>,
 ): EntrySeoMetadata {
@@ -13,42 +17,32 @@ export function parseYoastMeta(
   const canonicalUrl = asOptionalString(rawMeta["_yoast_wpseo_canonical"]);
 
   const noIndex =
-    rawMeta["_yoast_wpseo_meta-robots-noindex"] === "1" ||
-    rawMeta["_yoast_wpseo_meta-robots-noindex"] === 1 ||
-    rawMeta["_yoast_wpseo_meta_robots_noindex"] === "1" ||
-    rawMeta["_yoast_wpseo_meta_robots_noindex"] === 1;
+    isTruthyFlag(rawMeta["_yoast_wpseo_meta-robots-noindex"]) ||
+    isTruthyFlag(rawMeta["_yoast_wpseo_meta_robots_noindex"]);
 
   const noFollow =
-    rawMeta["_yoast_wpseo_meta-robots-nofollow"] === "1" ||
-    rawMeta["_yoast_wpseo_meta-robots-nofollow"] === 1 ||
-    rawMeta["_yoast_wpseo_meta_robots_nofollow"] === "1" ||
-    rawMeta["_yoast_wpseo_meta_robots_nofollow"] === 1;
+    isTruthyFlag(rawMeta["_yoast_wpseo_meta-robots-nofollow"]) ||
+    isTruthyFlag(rawMeta["_yoast_wpseo_meta_robots_nofollow"]);
 
   const ogTitle =
     asOptionalString(rawMeta["_yoast_wpseo_opengraph-title"]) ||
-    asOptionalString(rawMeta["_yoast_wpseo_opengraph_title"]) ||
-    undefined;
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph_title"]);
   const ogDescription =
     asOptionalString(rawMeta["_yoast_wpseo_opengraph-description"]) ||
-    asOptionalString(rawMeta["_yoast_wpseo_opengraph_description"]) ||
-    undefined;
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph_description"]);
   const ogImage =
     asOptionalString(rawMeta["_yoast_wpseo_opengraph-image"]) ||
-    asOptionalString(rawMeta["_yoast_wpseo_opengraph_image"]) ||
-    undefined;
+    asOptionalString(rawMeta["_yoast_wpseo_opengraph_image"]);
 
   const twitterTitle =
     asOptionalString(rawMeta["_yoast_wpseo_twitter-title"]) ||
-    asOptionalString(rawMeta["_yoast_wpseo_twitter_title"]) ||
-    undefined;
+    asOptionalString(rawMeta["_yoast_wpseo_twitter_title"]);
   const twitterDescription =
     asOptionalString(rawMeta["_yoast_wpseo_twitter-description"]) ||
-    asOptionalString(rawMeta["_yoast_wpseo_twitter_description"]) ||
-    undefined;
+    asOptionalString(rawMeta["_yoast_wpseo_twitter_description"]);
   const twitterImage =
     asOptionalString(rawMeta["_yoast_wpseo_twitter-image"]) ||
-    asOptionalString(rawMeta["_yoast_wpseo_twitter_image"]) ||
-    undefined;
+    asOptionalString(rawMeta["_yoast_wpseo_twitter_image"]);
 
   return {
     metaTitle,
@@ -64,10 +58,7 @@ export function parseYoastMeta(
     twitterTitle,
     twitterDescription,
     twitterImage,
-    schemaType: "CleaningService",
     cornerstone:
-      rawMeta["_yoast_wpseo_is_cornerstone"] === "1" ||
-      rawMeta["_yoast_wpseo_is_cornerstone"] === 1 ||
-      undefined,
+      isTruthyFlag(rawMeta["_yoast_wpseo_is_cornerstone"]) || undefined,
   };
 }

@@ -103,10 +103,12 @@ export async function generateLlmsTxtBody(
 
           if (!page || !page.items) break;
 
+          const trailingSlash = ctx?.site?.trailingSlash === "never" ? false : true;
           for (const item of page.items) {
             if (!item.slug || /^(_emdash|api)(\/|$)/.test(item.slug)) continue;
             const data = (item.data || {}) as Record<string, unknown>;
             if (
+              item.seo?.noIndex === true ||
               (data.seo as { noIndex?: boolean } | undefined)?.noIndex ===
                 true ||
               data.noIndex === true
@@ -119,6 +121,7 @@ export async function generateLlmsTxtBody(
               siteUrl,
               cfg,
               urlPattern,
+              trailingSlash,
             });
 
             if (!url) continue;
@@ -207,6 +210,7 @@ export function renderLlmsTxt(
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "public, max-age=86400",
+      "X-Robots-Tag": "noindex, follow",
     },
   });
 }
@@ -225,6 +229,7 @@ export async function renderLlmsTxtAsync(
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "public, max-age=86400",
+        "X-Robots-Tag": "noindex, follow",
       },
     });
   });
@@ -268,6 +273,7 @@ export function renderLlmsFullTxt(
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "public, max-age=86400",
+      "X-Robots-Tag": "noindex, follow",
     },
   });
 }
@@ -286,6 +292,7 @@ export async function renderLlmsFullTxtAsync(
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "public, max-age=86400",
+        "X-Robots-Tag": "noindex, follow",
       },
     });
   });
@@ -326,29 +333,7 @@ export async function generateLlmsFullBody(
   }
 
   try {
-    let collections: Array<{
-      slug: string;
-      label?: string;
-      urlPattern?: string;
-    }> = [];
-    try {
-      const { SchemaRegistry } = await import("emdash");
-      const { getDb } = await import("emdash/runtime");
-      const db = await getDb?.();
-      if (db) {
-        const registry = new SchemaRegistry(db);
-        collections = await registry.listCollections();
-      }
-    } catch {
-      // Fall back to default collections
-    }
-    if (!collections || collections.length === 0) {
-      collections = [
-        { slug: "services", label: "Services", urlPattern: "/services/{slug}" },
-        { slug: "posts", label: "Articles", urlPattern: "/posts/{slug}" },
-        { slug: "pages", label: "Pages", urlPattern: "/{slug}" },
-      ];
-    }
+    const collections = await resolveCollections(ctx, true);
     for (const col of collections) {
       if (count >= LLMS_FULL_MAX_ENTRIES) break;
       let cursor: string | undefined;
@@ -369,6 +354,7 @@ export async function generateLlmsFullBody(
             continue;
           const data = (item.data || {}) as Record<string, unknown>;
           if (
+            item.seo?.noIndex === true ||
             (data.seo as { noIndex?: boolean } | undefined)?.noIndex === true ||
             data.noIndex === true
           )

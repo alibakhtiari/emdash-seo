@@ -8,6 +8,7 @@
 import type { SeoPluginContext, SeoPluginOptions } from "../types.js";
 import { buildPageUrl } from "../engine/urls.js";
 import { cachedProtocol } from "../engine/protocol-cache.js";
+import { resolveCollections } from "./collection-resolver.js";
 
 const ADMIN_SLUGS_RE = /^(_emdash|api)(\/|$)/;
 
@@ -38,30 +39,8 @@ export async function listPublishedSchemaUrls(
 
   if (ctx?.content) {
     try {
-      // 1. Prefer EmDash 1.8.0 native ctx.schema.listCollections() (requires schema:read)
-      let collections: Array<{ slug: string; urlPattern?: string }> = [];
-
-      if (ctx?.schema?.listCollections) {
-        try {
-          collections = (await ctx.schema.listCollections()) || [];
-        } catch {
-          // Fall through to legacy SchemaRegistry
-        }
-      }
-
-      if (collections.length === 0) {
-        try {
-          const { SchemaRegistry } = await import("emdash");
-          const { getDb } = await import("emdash/runtime");
-          const db = await getDb?.();
-          if (db) {
-            const registry = new SchemaRegistry(db);
-            collections = await registry.listCollections();
-          }
-        } catch {
-          // Fall back to common collections if SchemaRegistry is unavailable
-        }
-      }
+      const collections = await resolveCollections(ctx, true);
+      const trailingSlash = ctx?.site?.trailingSlash === "never" ? false : true;
 
       const cfg = {
         locales: ["en"],
@@ -81,15 +60,6 @@ export async function listPublishedSchemaUrls(
         }
       } catch {
         // Use default i18n config
-      }
-
-      // If no collections found dynamically, use standard defaults
-      if (!collections || collections.length === 0) {
-        collections = [
-          { slug: "posts", urlPattern: "/posts/{slug}" },
-          { slug: "services", urlPattern: "/services/{slug}" },
-          { slug: "pages", urlPattern: "/{slug}" },
-        ];
       }
 
       for (const col of collections) {
@@ -113,6 +83,7 @@ export async function listPublishedSchemaUrls(
             if (!item.slug || ADMIN_SLUGS_RE.test(item.slug)) continue;
             const data = (item.data || {}) as Record<string, unknown>;
             if (
+              item.seo?.noIndex === true ||
               (data.seo as { noIndex?: boolean } | undefined)?.noIndex ===
                 true ||
               data.noIndex === true
@@ -126,6 +97,7 @@ export async function listPublishedSchemaUrls(
               siteUrl,
               cfg,
               urlPattern,
+              trailingSlash,
             });
 
             if (!url) continue;
